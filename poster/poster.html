@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OtoValue – PHKM 2027 Poster</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* ═══════════════════════════════════
+       POSTER: exactly 1080 × 1080 px
+       Scale-wrapper lets it fit any screen
+    ═══════════════════════════════════ */
+    #scale-wrap {
+      position: relative;
+      width: 1080px;
+      height: 1080px;
+      transform-origin: top left;
+    }
+
+    .poster {
+      width: 1080px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+      background: #f0f7ff;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* ── Background gradient ── */
+    .bg {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(150deg,
+        #dbeafe 0%,
+        #eff6ff 30%,
+        #f0f9ff 60%,
+        #e0f2fe 100%);
+    }
+
+    /* Soft radial accents */
+    .radial-tl {
+      position: absolute;
+      top: -80px; left: -80px;
+      width: 380px; height: 380px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59,130,246,.22) 0%, transparent 70%);
+    }
+    .radial-br {
+      position: absolute;
+      bottom: -100px; right: -100px;
+      width: 450px; height: 450px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37,99,235,.16) 0%, transparent 70%);
+    }
+
+    /* Dot-grid textures */
+    .dots-tr {
+      position: absolute;
+      top: 18px; right: 18px;
+      width: 110px; height: 110px;
+      background-image: radial-gradient(circle, #60a5fa 1.5px, transparent 1.5px);
+      background-size: 12px 12px;
+      opacity: .45;
+    }
+    .dots-bl {
+      position: absolute;
+      bottom: 56px; right: 18px;
+      width: 90px; height: 90px;
+      background-image: radial-gradient(circle, #93c5fd 1.5px, transparent 1.5px);
+      background-size: 12px 12px;
+      opacity: .55;
+    }
+
+    /* Campus watermark (bottom-right) */
+    .campus-bg {
+      position: absolute;
+      bottom: 48px; right: 0;
+      width: 480px; height: 360px;
+      object-fit: cover;
+      object-position: bottom right;
+      opacity: .10;
+      border-radius: 20px 0 0 0;
+    }
+
+    /* SVG wave accent top-left */
+    .wave-svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 240px; height: 180px;
+      opacity: .22;
+    }
+
+    /* ── CONTENT (flex column, full poster) ── */
+    .content {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ═══════════ HEADER ═══════════ */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px 12px;
+      background: rgba(255,255,255,.78);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid rgba(59,130,246,.18);
+      flex-shrink: 0;
+      height: 90px;
+    }
+    .header img { height: 62px; object-fit: contain; }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+
+    /* ═══════════ HERO ═══════════ */
+    .hero {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 36px 8px;
+      gap: 5px;
+    }
+    .hero-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .app-icon {
+      width: 70px; height: 70px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 22px rgba(37,99,235,.35);
+      flex-shrink: 0;
+    }
+    .app-name {
+      font-size: 60px;
+      font-weight: 900;
+      letter-spacing: -2px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 55%, #06b6d4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .slogan {
+      font-size: 21px;
+      font-weight: 700;
+      color: #1e3a5f;
+      text-align: center;
+      letter-spacing: .3px;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+    }
+    .badge {
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .b-blue   { background: #1d4ed8; color: #fff; }
+    .b-cyan   { background: #0891b2; color: #fff; }
+    .b-green  { background: #059669; color: #fff; }
+
+    .tagline {
+      font-size: 15px;
+      color: #475569;
+      text-align: center;
+      max-width: 720px;
+      line-height: 1.55;
+    }
+
+    /* ═══════════ METRICS STRIP ═══════════ */
+    .metrics {
+      flex-shrink: 0;
+      display: flex;
+      margin: 6px 32px 0;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px solid #bfdbfe;
+      background: rgba(255,255,255,.75);
+    }
+    .metric-cell {
+      flex: 1;
+      text-align: center;
+      padding: 9px 6px;
+      border-right: 1px solid #bfdbfe;
+    }
+    .metric-cell:last-child { border-right: none; }
+    .metric-val {
+      font-size: 24px;
+      font-weight: 900;
+      color: #1d4ed8;
+      line-height: 1;
+    }
+    .metric-lbl {
+      font-size: 12.5px;
+      color: #64748b;
+      font-weight: 600;
+      letter-spacing: .2px;
+      margin-top: 2px;
+    }
+
+    /* ═══════════ MAIN GRID ═══════════ */
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 10px 32px 0;
+      min-height: 0; /* important: allow shrink */
+    }
+
+    /* Section title */
+    .sec-title {
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: #1d4ed8;
+      border-bottom: 2px solid #bfdbfe;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    /* ── LEFT COLUMN ── */
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .desc-box {
+      background: rgba(255,255,255,.82);
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px 15px;
+      flex-shrink: 0;
+    }
+    .desc-box p {
+      font-size: 14px;
+      color: #334155;
+      line-height: 1.6;
+    }
+
+    .features-box {
+      background: rgba(255,255,255,.82);
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px 15px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .feat-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 6px 0;
+      border-bottom: 1px solid #e0eeff;
+    }
+    .feat-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .feat-icon {
+      width: 28px; height: 28px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .fi-blue   { background: #dbeafe; }
+    .fi-cyan   { background: #cffafe; }
+    .fi-green  { background: #d1fae5; }
+    .fi-purple { background: #ede9fe; }
+    .fi-orange { background: #ffedd5; }
+
+    .feat-text strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.25;
+    }
+    .feat-text span {
+      font-size: 12.5px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+
+    /* ── RIGHT COLUMN ── */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .team-card {
+      background: rgba(255,255,255,.88);
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 2px 8px rgba(37,99,235,.07);
+      flex: 1;
+      min-height: 0;
+    }
+    .team-photo {
+      width: 148px; height: 148px;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center top;
+      border: 3px solid #3b82f6;
+      flex-shrink: 0;
+      background: #bfdbfe;
+    }
+    /* Lafran is tall-portrait: show face area */
+    .team-photo.lafran {
+      object-position: 50% 12%;
+    }
+
+    .team-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: #1e293b;
+      line-height: 1.2;
+    }
+    .role-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .role-badge {
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .r-pm  { background: #dbeafe; color: #1d4ed8; }
+    .r-dev { background: #d1fae5; color: #065f46; }
+
+    .team-nim {
+      font-size: 12.5px;
+      color: #64748b;
+      margin-top: 5px;
+    }
+
+    /* Tech stack card */
+    .stack-card {
+      background: linear-gradient(135deg, #1d4ed8, #0369a1);
+      border-radius: 12px;
+      padding: 14px 20px;
+      flex-shrink: 0;
+    }
+    .stack-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .9px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.85);
+      margin-bottom: 9px;
+    }
+    .stack-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .stack-pill {
+      background: rgba(255,255,255,.18);
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    /* ═══════════ FOOTER ═══════════ */
+    .footer-gap { flex-shrink: 0; height: 54px; }
+
+    .footer-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 48px;
+      background: linear-gradient(90deg, #1d4ed8 0%, #0369a1 50%, #0891b2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 10;
+    }
+    .footer-bar span {
+      color: rgba(255,255,255,.92);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: .3px;
+    }
+    .footer-dot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.5);
+      flex-shrink: 0;
+    }
+
+    /* Footer wave above bar */
+    .footer-wave {
+      position: absolute;
+      bottom: 48px; left: 0; right: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+  </style>
+</head>
+<body>
+<div id="scale-wrap">
+<div class="poster" id="poster">
+
+  <!-- ── Background layers ── -->
+  <div class="bg"></div>
+  <div class="radial-tl"></div>
+  <div class="radial-br"></div>
+  <div class="dots-tr"></div>
+  <div class="dots-bl"></div>
+  <img class="campus-bg" src="../phkm/templet/vb_phkm_2027.jpeg" alt="" />
+
+  <svg class="wave-svg" viewBox="0 0 240 180" fill="none">
+    <path d="M-20 70 Q60 -10 150 50 Q200 85 240 45" stroke="#3b82f6" stroke-width="2.5" fill="none"/>
+    <path d="M-20 110 Q70 25 165 90 Q215 120 240 80" stroke="#60a5fa" stroke-width="1.8" fill="none"/>
+  </svg>
+
+  <!-- ── Content ── -->
+  <div class="content">
+
+    <!-- HEADER -->
+    <div class="header">
+      <img src="../phkm/templet/Logo_Fasilkom_lng-removebg-preview.png" alt="" />
+      <div class="header-right">
+        <img src="../phkm/templet/logo_phkm_2027.jpeg" alt="" style="border-radius:7px;" />
+        <img src="../phkm/templet/umb-41tahun.png" alt="" />
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-row">
+        <!-- App Icon: OtoValue logo (car + gauge, same as BrandMark in navItems.jsx) -->
+        <div class="app-icon">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <!-- car body -->
+            <path d="M4 13l1.5-4.5A2 2 0 0 1 7.4 7h9.2a2 2 0 0 1 1.9 1.5L20 13"
+              stroke="white" stroke-width="1.7" stroke-linecap="round"/>
+            <rect x="3" y="13" width="18" height="5" rx="1.5"
+              stroke="white" stroke-width="1.7"/>
+            <circle cx="7.5" cy="18" r="1.4" fill="white"/>
+            <circle cx="16.5" cy="18" r="1.4" fill="white"/>
+          </svg>
+        </div>
+        <div>
+          <div class="app-name">OtoValue</div>
+          <div class="slogan">Prediksi Harga Mobil Bekas dengan AI yang Transparan</div>
+        </div>
+      </div>
+
+      <div class="badge-row" style="margin-top:7px;">
+        <span class="badge b-blue">XGBoost</span>
+        <span class="badge b-cyan">SHAP Explainability</span>
+        <span class="badge b-green">R² = 0.9371</span>
+      </div>
+
+      <p class="tagline">
+        Sistem prediksi harga mobil bekas berbasis <strong>XGBoost + SHAP</strong> yang memberi estimasi akurat
+        <em>sekaligus</em> menjelaskan faktor penentu harga secara transparan dan mudah dipahami.
+      </p>
+    </div>
+
+    <!-- METRICS STRIP -->
+    <div class="metrics">
+      <div class="metric-cell">
+        <div class="metric-val">93.71%</div>
+        <div class="metric-lbl">Akurasi (R²)</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val">8.40%</div>
+        <div class="metric-lbl">Error (MAPE)</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val">21.553</div>
+        <div class="metric-lbl">Data Mobil Bekas</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val">47 Merek</div>
+        <div class="metric-lbl">Tersedia di Sistem</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val">6 Fitur</div>
+        <div class="metric-lbl">Input Prediksi</div>
+      </div>
+    </div>
+
+    <!-- MAIN 2-COL GRID -->
+    <div class="main-grid">
+
+      <!-- LEFT: Deskripsi + Fitur -->
+      <div class="left-col">
+
+        <div class="desc-box">
+          <div class="sec-title">Tentang Aplikasi</div>
+          <p>
+            OtoValue adalah platform web <strong>end-to-end</strong> yang membantu pembeli dan penjual mobil bekas
+            mendapatkan estimasi harga yang adil dan transparan. Model <strong>XGBoost</strong> terlatih pada
+            21.553 data listing; setiap prediksi dilengkapi penjelasan <strong>SHAP</strong> per-fitur
+            agar pengguna memahami <em>mengapa</em> harga sebesar itu bukan sekadar angka hitam.
+          </p>
+        </div>
+
+        <div class="features-box">
+          <div class="sec-title">Fitur Unggulan</div>
+
+          <div class="feat-item">
+            <div class="feat-icon fi-blue">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="#1d4ed8"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+            </div>
+            <div class="feat-text">
+              <strong>Estimasi Harga Akurat</strong>
+              <span>XGBoost R² 93.71% pada 21.553 data mobil bekas nasional; kesalahan rata-rata MAPE 8.40%.</span>
+            </div>
+          </div>
+
+          <div class="feat-item">
+            <div class="feat-icon fi-cyan">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="#0891b2"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
+            </div>
+            <div class="feat-text">
+              <strong>Penjelasan SHAP Interaktif</strong>
+              <span>Waterfall chart & bar chart SHAP: kontribusi tiap fitur terlihat secara visual dan aditif.</span>
+            </div>
+          </div>
+
+          <div class="feat-item">
+            <div class="feat-icon fi-green">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="#059669"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>
+            </div>
+            <div class="feat-text">
+              <strong>Dashboard Statistik Data</strong>
+              <span>Distribusi harga, transmisi, merek, lokasi & tahun dari 21.553+ listing aktif di database.</span>
+            </div>
+          </div>
+
+          <div class="feat-item">
+            <div class="feat-icon fi-purple">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="#7c3aed"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            </div>
+            <div class="feat-text">
+              <strong>Developer Portal Terpisah</strong>
+              <span>Konsol teknis: upload CSV, manajemen ETL, versioning model & Swagger API explorer (loopback-only).</span>
+            </div>
+          </div>
+
+          <div class="feat-item">
+            <div class="feat-icon fi-orange">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="#ea580c"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+            </div>
+            <div class="feat-text">
+              <strong>Arsitektur Aman & Modular</strong>
+              <span>FastAPI + ReactJS + Docker; user portal publik, dev portal loopback-only. Full containerized.</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- RIGHT: Tim -->
+      <div class="right-col">
+        <div class="sec-title">Tim Pengembang</div>
+
+        <!-- Member 1: Aristo -->
+        <div class="team-card">
+          <img class="team-photo"
+            src="../phkm/foto/Aristo%20Baadi.jpg"
+            alt="Aristo Baadi" />
+          <div>
+            <div class="team-name">Aristo Baadi</div>
+            <div class="role-row">
+              <span class="role-badge r-dev">Full-Stack Developer</span>
+            </div>
+            <div class="team-nim">Sistem Informasi · Universitas Mercu Buana</div>
+          </div>
+        </div>
+
+        <!-- Member 2: Lafran -->
+        <div class="team-card">
+          <img class="team-photo lafran"
+            src="../phkm/foto/Lafran%20Fabian%20Anandaditya.PNG"
+            alt="Lafran Fabian Anandaditya" />
+          <div>
+            <div class="team-name">Lafran Fabian Anandaditya</div>
+            <div class="role-row">
+              <span class="role-badge r-pm">Project Manager</span>
+            </div>
+            <div class="team-nim">Sistem Informasi · Universitas Mercu Buana</div>
+          </div>
+        </div>
+
+        <!-- Tech Stack card -->
+        <div class="stack-card">
+          <div class="stack-title">Tech Stack</div>
+          <div class="stack-pills">
+            <span class="stack-pill">Python 3.11</span>
+            <span class="stack-pill">FastAPI</span>
+            <span class="stack-pill">XGBoost</span>
+            <span class="stack-pill">SHAP</span>
+            <span class="stack-pill">ReactJS</span>
+            <span class="stack-pill">Tailwind CSS</span>
+            <span class="stack-pill">PostgreSQL 16</span>
+            <span class="stack-pill">Docker</span>
+            <span class="stack-pill">Nginx</span>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /main-grid -->
+
+    <!-- spacer for footer bar -->
+    <div class="footer-gap"></div>
+
+  </div><!-- /content -->
+
+  <!-- Footer wave -->
+  <svg class="footer-wave" height="38" viewBox="0 0 1080 38" preserveAspectRatio="none" fill="none">
+    <path d="M0 38 Q270 0 540 18 Q810 36 1080 8 L1080 38 Z" fill="rgba(255,255,255,.35)"/>
+  </svg>
+
+  <!-- Footer bar -->
+  <div class="footer-bar">
+    <span>PHKM 2027 · Pameran Hasil Karya Mahasiswa</span>
+    <div class="footer-dot"></div>
+    <span>Fakultas Ilmu Komputer · Universitas Mercu Buana</span>
+    <div class="footer-dot"></div>
+    <span>Program Studi Sistem Informasi</span>
+  </div>
+
+</div><!-- /poster -->
+</div><!-- /scale-wrap -->
+
+<script>
+  function scale() {
+    const wrap = document.getElementById('scale-wrap');
+    const s = Math.min(window.innerWidth / 1080, window.innerHeight / 1080);
+    wrap.style.transform = `scale(${s})`;
+    // Centre: offset = (viewport - scaled size) / 2, but origin is top-left
+    const ml = (window.innerWidth  - 1080 * s) / 2;
+    const mt = (window.innerHeight - 1080 * s) / 2;
+    wrap.style.marginLeft = ml + 'px';
+    wrap.style.marginTop  = mt + 'px';
+    document.body.style.height = (1080 * s) + 'px';
+  }
+  scale();
+  window.addEventListener('resize', scale);
+</script>
+</body>
+</html>

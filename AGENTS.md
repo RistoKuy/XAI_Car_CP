@@ -141,6 +141,33 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 
 ---
 
+## Poster Rules (PHKM 2027)
+- Lokasi & stack: `poster/poster.html` (HTML + CDN Tailwind CSS), mengikuti gaya visual template `phkm/templet/vb_phkm_2027.jpeg`.
+- Ukuran & rasio: Feed Instagram (Post), rasio `1:1` (`1080 x 1080 px` / `38.1 x 38.1 cm`).
+- Format pengumpulan: `JPG` atau `PNG`.
+- Tipografi: Font style bebas, ukuran acuan `24 px` (atau disesuaikan agar mudah dibaca di kanvas `1080 x 1080 px`).
+- Elemen wajib pada poster:
+  - Header wajib menampilkan file image asli (bukan teks pengganti) dari `phkm/templet/`:
+    - Logo UMB + Fakultas Ilmu Komputer (`phkm/templet/Logo_Fasilkom_lng-removebg-preview.png`)
+    - Logo PHKM 2027 (`phkm/templet/logo_phkm_2027.jpeg`)
+    - Logo 41 Tahun UMB (`phkm/templet/umb-41tahun.png`)
+  - Logo aplikasi OtoValue (SVG `BrandMark` sesuai `frontend/src/components/navItems.jsx`).
+  - Slogan aplikasi, deskripsi singkat manfaat aplikasi, dan daftar fitur utama aplikasi.
+  - Bagian Tim Pengembang menampilkan foto, nama anggota, dan posisi/jabatan di tim tanpa daftar tech stack di dalam card anggota:
+    - Aristo Baadi (`phkm/foto/Aristo Baadi.jpg`): Full-Stack Developer
+    - Lafran Fabian Anandaditya (`phkm/foto/Lafran Fabian Anandaditya.PNG`): Project Manager
+
+### Banner Rules (X-Banner PHKM 2027)
+- Lokasi & stack: `poster/banner.html` (HTML + CDN Tailwind CSS). Isi X-Banner mengikuti konten poster, ditata ulang untuk kanvas vertikal.
+- Ukuran & rasio: X-Banner `60 x 160 cm`, rasio `3:8`, kanvas CSS `1080 x 2880 px` (1 px = 0,556 mm).
+- Resolusi cetak: minimal `150-300 dpi`. Ekspor `150 dpi` = `3543 x 9449 px`, `300 dpi` = `7087 x 18900 px`.
+- Mode warna: CMYK untuk file cetak. `banner-phkm-2027-150dpi.png` adalah master RGB; `banner-phkm-2027-150dpi-cmyk.jpg` adalah konversi CMYK perangkat dan wajib diverifikasi di percetakan.
+- Keterbacaan: judul dan subjudul harus terbaca dari jarak `1-2 meter`. Pada kanvas `2880 px`, teks minimum `22 px` (sekitar `1,2 cm`) dan judul aplikasi `106 px` (sekitar `5,9 cm`).
+- Elemen wajib sama dengan poster: header tiga logo asli dari `phkm/templet/`, logo OtoValue SVG `BrandMark`, slogan, deskripsi, daftar fitur, metrik model, serta Tim Pengembang berisi foto, nama, dan jabatan tanpa tech stack di dalam card anggota.
+- Format file: `PNG` atau `JPG`. Verifikasi wajib: kanvas `1080 x 2880 px`, tanpa elemen terpotong, tanpa emoji, tanpa em dash, dan seluruh gambar termuat.
+
+---
+
 ## Methodology & Testing Requirements (§19)
 
 Metode baku (detail perintah di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian), skrip di `testing/run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`):
