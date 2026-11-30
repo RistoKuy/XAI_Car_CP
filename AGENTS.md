@@ -158,12 +158,13 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
     - Lafran Fabian Anandaditya (`phkm/foto/Lafran Fabian Anandaditya.PNG`): Project Manager
 
 ### Banner Rules (X-Banner PHKM 2027)
-- Lokasi & stack: `poster/banner.html` (HTML + CDN Tailwind CSS). Isi X-Banner mengikuti konten poster, ditata ulang untuk kanvas vertikal.
+- Lokasi & stack: `poster/banner.html` (HTML + CDN Tailwind CSS). Isi X-Banner identik dengan poster (slogan, metrik, deskripsi, fitur, tim, tech stack, footer); perbedaan hanya ukuran kanvas dan tata letak vertikal.
 - Ukuran & rasio: X-Banner `60 x 160 cm`, rasio `3:8`, kanvas CSS `1080 x 2880 px` (1 px = 0,556 mm).
-- Resolusi cetak: minimal `150-300 dpi`. Ekspor `150 dpi` = `3543 x 9449 px`, `300 dpi` = `7087 x 18900 px`.
-- Mode warna: CMYK untuk file cetak. `banner-phkm-2027-150dpi.png` adalah master RGB; `banner-phkm-2027-150dpi-cmyk.jpg` adalah konversi CMYK perangkat dan wajib diverifikasi di percetakan.
+- Resolusi cetak: `300 dpi` = `7088 x 18900 px`. Dua versi wajib tersedia: RGB (`banner-phkm-2027-300dpi.png`) dan CMYK (`banner-phkm-2027-300dpi-cmyk.jpg`).
+- Batas capture Chromium 16384 px: ekspor `300 dpi` dilakukan 4 slice `4725 px` lalu dijahit dengan Pillow. Jangan mengubah offset slice tanpa verifikasi ulang sambungan.
+- Mode warna: CMYK untuk file cetak. File `*-cmyk.jpg` adalah konversi CMYK perangkat; konversi ulang dengan profil ICC (ISO Coated v2) di percetakan bila warna harus presisi.
 - Keterbacaan: judul dan subjudul harus terbaca dari jarak `1-2 meter`. Pada kanvas `2880 px`, teks minimum `22 px` (sekitar `1,2 cm`) dan judul aplikasi `106 px` (sekitar `5,9 cm`).
-- Elemen wajib sama dengan poster: header tiga logo asli dari `phkm/templet/`, logo OtoValue SVG `BrandMark`, slogan, deskripsi, daftar fitur, metrik model, serta Tim Pengembang berisi foto, nama, dan jabatan tanpa tech stack di dalam card anggota.
+- Elemen wajib sama dengan poster: header tiga logo asli dari `phkm/templet/`, logo OtoValue SVG `BrandMark`, slogan, metrik data, deskripsi, daftar fitur, Tim Pengembang berisi foto, nama, dan jabatan tanpa tech stack di dalam card anggota, serta tech stack dan footer yang sama.
 - Format file: `PNG` atau `JPG`. Verifikasi wajib: kanvas `1080 x 2880 px`, tanpa elemen terpotong, tanpa emoji, tanpa em dash, dan seluruh gambar termuat.
 
 ---

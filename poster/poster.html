@@ -345,7 +345,7 @@
       color: #1e293b;
       line-height: 1.2;
     }
-    .role-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .role-row { display: flex; gap: 6px; margin-top: 11px; flex-wrap: wrap; }
     .role-badge {
       padding: 3px 12px;
       border-radius: 999px;
@@ -358,7 +358,7 @@
     .team-nim {
       font-size: 12.5px;
       color: #64748b;
-      margin-top: 5px;
+      margin-top: 9px;
     }
 
     /* Tech stack card */
@@ -466,34 +466,24 @@
             <circle cx="16.5" cy="18" r="1.4" fill="white"/>
           </svg>
         </div>
-        <div>
-          <div class="app-name">OtoValue</div>
-          <div class="slogan">Prediksi Harga Mobil Bekas dengan AI yang Transparan</div>
-        </div>
+        <div class="app-name">OtoValue</div>
       </div>
 
+    <div class="slogan">Estimasi Harga Mobil Bekas yang Dapat Dijelaskan</div>
+
       <div class="badge-row" style="margin-top:7px;">
-        <span class="badge b-blue">XGBoost</span>
-        <span class="badge b-cyan">SHAP Explainability</span>
-        <span class="badge b-green">R² = 0.9371</span>
+        <span class="badge b-blue">Prediksi Cepat</span>
+        <span class="badge b-cyan">Alasan Jelas</span>
       </div>
 
       <p class="tagline">
-        Sistem prediksi harga mobil bekas berbasis <strong>XGBoost + SHAP</strong> yang memberi estimasi akurat
+        Aplikasi prediksi harga mobil bekas yang memberi estimasi terukur
         <em>sekaligus</em> menjelaskan faktor penentu harga secara transparan dan mudah dipahami.
       </p>
     </div>
 
     <!-- METRICS STRIP -->
     <div class="metrics">
-      <div class="metric-cell">
-        <div class="metric-val">93.71%</div>
-        <div class="metric-lbl">Akurasi (R²)</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-val">8.40%</div>
-        <div class="metric-lbl">Error (MAPE)</div>
-      </div>
       <div class="metric-cell">
         <div class="metric-val">21.553</div>
         <div class="metric-lbl">Data Mobil Bekas</div>
@@ -503,7 +493,7 @@
         <div class="metric-lbl">Tersedia di Sistem</div>
       </div>
       <div class="metric-cell">
-        <div class="metric-val">6 Fitur</div>
+        <div class="metric-val">6 Faktor</div>
         <div class="metric-lbl">Input Prediksi</div>
       </div>
     </div>
@@ -517,10 +507,10 @@
         <div class="desc-box">
           <div class="sec-title">Tentang Aplikasi</div>
           <p>
-            OtoValue adalah platform web <strong>end-to-end</strong> yang membantu pembeli dan penjual mobil bekas
-            mendapatkan estimasi harga yang adil dan transparan. Model <strong>XGBoost</strong> terlatih pada
-            21.553 data listing; setiap prediksi dilengkapi penjelasan <strong>SHAP</strong> per-fitur
-            agar pengguna memahami <em>mengapa</em> harga sebesar itu bukan sekadar angka hitam.
+            OtoValue adalah platform web yang membantu pembeli dan penjual mobil bekas
+            mendapatkan estimasi harga yang adil dan transparan. Sistem mempelajari
+            21.553 data mobil bekas; setiap prediksi dilengkapi penjelasan per faktor
+            agar pengguna memahami <em>mengapa</em> harga sebesar itu, bukan sekadar angka.
           </p>
         </div>
 
@@ -532,8 +522,8 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="#1d4ed8"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
             </div>
             <div class="feat-text">
-              <strong>Estimasi Harga Akurat</strong>
-              <span>XGBoost R² 93.71% pada 21.553 data mobil bekas nasional; kesalahan rata-rata MAPE 8.40%.</span>
+              <strong>Estimasi Harga Terukur</strong>
+              <span>Dilatih dengan 21.553 data mobil bekas nasional dari berbagai merek dan wilayah.</span>
             </div>
           </div>
 
@@ -542,8 +532,8 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="#0891b2"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
             </div>
             <div class="feat-text">
-              <strong>Penjelasan SHAP Interaktif</strong>
-              <span>Waterfall chart & bar chart SHAP: kontribusi tiap fitur terlihat secara visual dan aditif.</span>
+              <strong>Penjelasan Harga yang Jelas</strong>
+              <span>Grafik kontribusi menunjukkan faktor mana yang menaikkan atau menurunkan estimasi harga.</span>
             </div>
           </div>
 
@@ -553,7 +543,7 @@
             </div>
             <div class="feat-text">
               <strong>Dashboard Statistik Data</strong>
-              <span>Distribusi harga, transmisi, merek, lokasi & tahun dari 21.553+ listing aktif di database.</span>
+              <span>Distribusi harga, transmisi, merek, lokasi dan tahun dari 21.553+ data mobil bekas.</span>
             </div>
           </div>
 
@@ -562,8 +552,8 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="#7c3aed"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
             </div>
             <div class="feat-text">
-              <strong>Developer Portal Terpisah</strong>
-              <span>Konsol teknis: upload CSV, manajemen ETL, versioning model & Swagger API explorer (loopback-only).</span>
+              <strong>Halaman Pengelola Terpisah</strong>
+              <span>Area khusus untuk memperbarui data mobil dan memantau sistem, terpisah dari halaman pengguna.</span>
             </div>
           </div>
 
@@ -572,8 +562,8 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="#ea580c"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
             </div>
             <div class="feat-text">
-              <strong>Arsitektur Aman & Modular</strong>
-              <span>FastAPI + ReactJS + Docker; user portal publik, dev portal loopback-only. Full containerized.</span>
+              <strong>Aman dan Mudah Diakses</strong>
+              <span>Halaman pengguna dan halaman pengelola dipisah. Aplikasi berjalan di server sendiri dan dibuka lewat browser.</span>
             </div>
           </div>
 
