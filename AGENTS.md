@@ -58,6 +58,16 @@ Deliverable end-to-end (§1): dataset + metadata model di PostgreSQL, preprocess
 | [testing/](testing/) (`run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`, panduan di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian)) | **Testing Suite Modular**: 5 skrip flat tanpa subdirektori. Metode, hasil, dan matriks XAI WAJIB terpusat di README Fase 5 — file laporan terpisah dilarang. |
 | [docs/figures/](docs/figures/) | **Aset Gambar Laporan**: `bab4/` berisi 13 PNG RGBA transparan untuk Gambar 4.1-4.13. Tujuh diagram aktivitas UC1-UC7 (Gambar 4.3-4.9, tanpa relasi include/extend) tersedia sebagai PNG dengan nama file sesuai aktivitas dan Mermaid inline di README §4.2.1. `views/` berisi 10 tangkapan layar antarmuka (Gambar 4.14-4.23) di README §4.5.2. Dua PNG aktivitas lama tanpa swimlane tetap disimpan sebagai aset arsip berawalan `arsip-`. Caption dan penjelasan gambar tersentralisasi di README. |
 
+### Ekspor Diagram Mermaid
+
+README adalah sumber Mermaid yang utama. Salin blok Mermaid yang akan diekspor ke berkas `.mmd` sementara, lalu render dengan Mermaid CLI (`mmdc`) ke aset pada `docs/figures/`:
+
+```sh
+mmdc -i diagram.mmd -o docs/figures/bab4/gambar-4-1-arsitektur-produk.png -b transparent
+```
+
+Jika `mmdc` belum tersedia, jalankan CLI melalui `npx -p @mermaid-js/mermaid-cli mmdc` dengan opsi input, output, dan `-b transparent` yang sama. Jangan membuat ulang diagram secara manual atau mengubah sumber Mermaid terpisah dari README. Setelah ekspor, periksa hasil PNG, termasuk transparansi, keterbacaan label, dan kesesuaian dengan diagram sumber. Hapus berkas `.mmd` sementara setelah selesai.
+
 ---
 
 ## Architecture Contract (Wajib Dipertahankan)

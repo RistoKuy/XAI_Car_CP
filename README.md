@@ -899,25 +899,28 @@ Pengembangan sistem memegang lima prinsip arsitektural inti:
 
 ### 4.1.3 Gambaran Umum Produk Dikembangkan
 
-OtoValue dioperasikan sebagai aplikasi web terintegrasi dengan dua portal
-terpisah: User Portal pada port 80 untuk kebutuhan publik dan Developer Portal
-pada port 8081 yang diikat (*bound*) khusus ke alamat *loopback* `127.0.0.1`.
-Kedua portal berkomunikasi dengan backend FastAPI yang memuat model XGBoost ke
-memori dan menghitung estimasi harga beserta penjelasan kontribusi fitur di dalam
-satu alur permintaan HTTP. Gambaran umum arsitektur produk disajikan pada
-Gambar 4.1.
+OtoValue menyediakan User Portal untuk pengguna umum dan Developer Portal
+untuk pengelolaan serta pengujian sistem. ReactJS membangun antarmuka kedua
+portal, FastAPI menyediakan REST API, dan PostgreSQL menyimpan data aplikasi.
+Nginx melayani portal dan meneruskan permintaan API. Seluruh layanan dijalankan
+menggunakan Docker Compose, seperti ditunjukkan pada Gambar 4.1.
 
 ```mermaid
 flowchart TB
-    U([User Umum]) --> N80["Nginx :80\nUser Portal (publik)"]
-    D([Developer]) --> N8081["Nginx :8081\nDeveloper Portal (loopback)"]
-    N80 -->|"/api/*"| API["FastAPI /api/v1"]
-    N8081 -->|"/api/*"| API
-    API --> SVC["PredictionService\n+ ModelManager"]
-    SVC --> PRE["Preprocessing\npandas.Categorical"]
-    PRE --> MODEL["XGBoost\nxgb-v1"]
-    MODEL --> XAI["Tree SHAP native\npred_contribs=True"]
-    API --> DB[("PostgreSQL 16\n6 tabel")]
+    U([User Umum]) --> NGINX
+    D([Developer]) --> NGINX
+
+    subgraph DEPLOY["Deployment dengan Docker Compose"]
+        NGINX["Nginx\nWeb server dan reverse proxy\n:80 publik | :8081 loopback"]
+        FRONT["Frontend ReactJS\nUser Portal + Developer Portal"]
+        API["Backend\nFastAPI REST API\nXGBoost + SHAP"]
+        DB[("Database\nPostgreSQL 16")]
+
+        NGINX -->|"menyajikan portal"| FRONT
+        FRONT -->|"REST API /api/v1 melalui Nginx"| NGINX
+        NGINX -->|"meneruskan permintaan API"| API
+        API --> DB
+    end
 ```
 
 Gambar 4.1 Gambaran umum arsitektur produk OtoValue
