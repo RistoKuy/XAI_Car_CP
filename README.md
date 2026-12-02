@@ -1680,6 +1680,7 @@ Repositori proyek memuat berkas-berkas utama yang mendefinisikan keseluruhan sis
   Dua PNG aktivitas lama tanpa swimlane tetap disimpan sebagai aset arsip berawalan `arsip-`. `views/` menyimpan 10
   tangkapan layar antarmuka (Gambar 4.14-4.23) yang dilampirkan pada §4.5.2.
   Berkas di dalamnya adalah aset biner, bukan dokumentasi naratif.
+- Direktori `poster/`: `logo.html` menyediakan komposisi logo OtoValue dengan ikon SVG mobil dan gaya dari poster. `otovalue-logo-150dpi.png` adalah ekspor PNG transparan 1080 x 1080 px dengan metadata 150 dpi.
 
 #### Struktur Direktori Codebase
 Organisasi berkas pada repositori dirancang secara modular dan datar:
@@ -1714,6 +1715,9 @@ data/processed/            # Tempat penyimpanan dataset bersih terfilter (diabai
 artifacts/models/          # Direktori registri artefak model terversi (xgb-v1)
 infra/nginx/               # Konfigurasi Nginx reverse proxy dua port (:80 dan :8081)
 docs/figures/              # Aset gambar laporan (bab4/ PNG transparan, views/ tangkapan layar)
+poster/                    # Poster, banner, dan aset logo OtoValue
+  logo.html                # Sumber HTML logo OtoValue, kanvas transparan 1080 x 1080
+  otovalue-logo-150dpi.png # Ekspor PNG transparan, metadata 150 dpi
 docker-compose.yml         # Konfigurasi orkestrasi kontainer Docker
 .env.example               # Templat parameter variabel lingkungan
 ```

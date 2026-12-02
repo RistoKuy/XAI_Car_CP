@@ -57,6 +57,7 @@ Deliverable end-to-end (§1): dataset + metadata model di PostgreSQL, preprocess
 | [dataset.csv](dataset.csv) | **Raw Dataset**: 22.679 rows, 14 columns, target `price`; categorical `brand`, `brand_type`, `machine_type`, `location`, `listing__type`; numeric `year`, `KM_1`, `KM_2`; text `item`, `ellipsize`, `listing__excerpt`; tanpa missing value; dataset sekunder hasil scraping portal Mobil123 (2025) dari [aliabdurrahman10/Used-Car-Analysis-in-Indonesia](https://github.com/aliabdurrahman10/Used-Car-Analysis-in-Indonesia). |
 | [testing/](testing/) (`run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`, panduan di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian)) | **Testing Suite Modular**: 5 skrip flat tanpa subdirektori. Metode, hasil, dan matriks XAI WAJIB terpusat di README Fase 5 — file laporan terpisah dilarang. |
 | [docs/figures/](docs/figures/) | **Aset Gambar Laporan**: `bab4/` berisi 13 PNG RGBA transparan untuk Gambar 4.1-4.13. Tujuh diagram aktivitas UC1-UC7 (Gambar 4.3-4.9, tanpa relasi include/extend) tersedia sebagai PNG dengan nama file sesuai aktivitas dan Mermaid inline di README §4.2.1. `views/` berisi 10 tangkapan layar antarmuka (Gambar 4.14-4.23) di README §4.5.2. Dua PNG aktivitas lama tanpa swimlane tetap disimpan sebagai aset arsip berawalan `arsip-`. Caption dan penjelasan gambar tersentralisasi di README. |
+| [poster/](poster/) | **Aset Poster dan Logo**: `logo.html` memakai ikon mobil SVG dan identitas warna dari poster; ekspor transparannya tersedia sebagai `otovalue-logo-150dpi.png` berukuran 1080 x 1080 px dengan metadata 150 dpi. |
 
 ### Ekspor Diagram Mermaid
 
@@ -176,6 +177,11 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 - Keterbacaan: judul dan subjudul harus terbaca dari jarak `1-2 meter`. Pada kanvas `2880 px`, teks minimum `22 px` (sekitar `1,2 cm`) dan judul aplikasi `106 px` (sekitar `5,9 cm`).
 - Elemen wajib sama dengan poster: header tiga logo asli dari `phkm/templet/`, logo OtoValue SVG `BrandMark`, slogan, metrik data, deskripsi, daftar fitur, Tim Pengembang berisi foto, nama, dan jabatan tanpa tech stack di dalam card anggota, serta tech stack dan footer yang sama.
 - Format file: `PNG` atau `JPG`. Verifikasi wajib: kanvas `1080 x 2880 px`, tanpa elemen terpotong, tanpa emoji, tanpa em dash, dan seluruh gambar termuat.
+
+### OtoValue Logo
+- Sumber: `poster/logo.html` dengan HTML, CDN Tailwind CSS, ikon mobil SVG dari `BrandMark`, font Inter, dan gradien biru dari poster.
+- Komposisi: ikon di atas judul `OtoValue`, pada latar transparan.
+- Ekspor: `poster/otovalue-logo-150dpi.png`, 1080 x 1080 px, PNG transparan dengan metadata 150 dpi.
 
 ---
 
