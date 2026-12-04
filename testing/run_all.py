@@ -18,6 +18,8 @@ SUITES = [
 ]
 
 def main():
+    if sys.prefix == sys.base_prefix:
+        raise SystemExit("Jalankan pengujian memakai virtual environment .venv")
     print("=" * 70)
     print("       OTOVALUE END-TO-END TEST SUITE RUNNER")
     print("=" * 70)

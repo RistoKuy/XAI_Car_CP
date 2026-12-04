@@ -1,13 +1,23 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.stats import DatasetStatsResponse
+from app.schemas.stats import BrandTypeCompatibilityResponse, DatasetStatsResponse
 from app.services import stats_service
 
 router = APIRouter()
+
+
+@router.get("/brand-types/compatibility", response_model=BrandTypeCompatibilityResponse)
+def brand_type_compatibility(db: Session = Depends(get_db),
+                             brand: str = Query(min_length=1, max_length=64),
+                             brand_type: str = Query(min_length=1, max_length=128)):
+    brand, brand_type = brand.strip(), brand_type.strip()
+    if not brand or not brand_type:
+        raise HTTPException(status_code=422, detail="brand and brand_type must not be blank")
+    return stats_service.brand_type_compatibility(db, brand, brand_type)
 
 
 @router.get("/stats/dataset", response_model=DatasetStatsResponse)

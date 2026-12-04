@@ -1,4 +1,5 @@
 import csv
+import re
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -69,6 +70,24 @@ def top_brands(db: Session, n: int = 10, f: dict | None = None) -> list[dict]:
 def by_column(db: Session, col, f: dict | None = None) -> list[dict]:
     return [{"value": v, "count": c} for v, c in
             _base(db, f).with_entities(col, func.count(Listing.id)).group_by(col).order_by(col).all()]
+
+
+def normalize_name(value: str) -> str:
+    return " ".join(re.sub(r"[\W_]+", " ", value.casefold()).split())
+
+
+def brands_for_type(db: Session, brand_type: str) -> set[str]:
+    pairs = {(brand, normalize_name(model)) for brand, model in
+             db.query(Listing.brand, Listing.brand_type).distinct().all()}
+    name = normalize_name(brand_type)
+    if not name:
+        return set()
+    brands = sorted({normalize_name(brand) for brand, _ in pairs}, key=len, reverse=True)
+    for known_brand in brands:
+        if name.startswith(f"{known_brand} "):
+            name = name[len(known_brand) + 1:]
+            break
+    return {brand for brand, model in pairs if model == name or model.startswith(f"{name} ")}
 
 
 def prices(db: Session, f: dict | None = None) -> list[int]:

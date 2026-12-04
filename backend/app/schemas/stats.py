@@ -30,6 +30,11 @@ class PriceBucket(BaseModel):
     count: int
 
 
+class BrandTypeCompatibilityResponse(BaseModel):
+    is_known: bool
+    matches_brand: bool
+
+
 class DatasetStatsResponse(BaseModel):
     seeded: bool
     filters: dict = {}

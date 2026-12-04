@@ -4,17 +4,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_2_1_backend_pytest():
     print("--- [2.1] Backend Pytest Suite ---")
-    cmd = ["docker", "exec", "-w", "/app", "xai-car-cp-backend-1", "python", "-m", "pytest", "tests", "-q"]
-    res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    cmd = [sys.executable, "-m", "pytest", "tests", "-q"]
+    res = subprocess.run(cmd, cwd=REPO_ROOT / "backend", capture_output=True, text=True)
     if res.returncode != 0:
         print(f"STDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
         raise RuntimeError("Pytest backend gagal!")
-    assert "17 passed" in res.stdout, f"Hasil tidak mencakup '17 passed': {res.stdout}"
-    print(" PASS: 17 unit test backend lulus isolasi (SQLite)")
+    assert "20 passed" in res.stdout, f"Hasil tidak mencakup '20 passed': {res.stdout}"
+    print(" PASS: 20 unit test backend lulus isolasi (SQLite)")
 
 def test_2_2_static_verification():
     print("--- [2.2] Verifikasi Statis & Bytecode ---")

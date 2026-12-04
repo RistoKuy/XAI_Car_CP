@@ -3,6 +3,7 @@
 import json
 import urllib.error
 import urllib.request
+from urllib.parse import urlencode
 
 def get_json(url):
     req = urllib.request.Request(url)
@@ -19,6 +20,18 @@ def test_3_1_api_endpoints():
     print("--- [3.1] REST API Endpoints Verification ---")
     s, h = get_json("http://localhost/api/v1/health")
     assert s == 200 and h.get("status") == "ok", f"Healthcheck gagal: {h}"
+
+    check_url = "http://localhost/api/v1/brand-types/compatibility?" + urlencode(
+        {"brand": "Honda", "brand_type": "City 1.5 E Sedan"}
+    )
+    s, compatibility = get_json(check_url)
+    assert s == 200 and compatibility == {"is_known": True, "matches_brand": True}, "Validasi pasangan merek dan tipe gagal"
+
+    prefixed_url = "http://localhost/api/v1/brand-types/compatibility?" + urlencode(
+        {"brand": "Datsun", "brand_type": "Honda City"}
+    )
+    s, mismatch = get_json(prefixed_url)
+    assert s == 200 and mismatch == {"is_known": True, "matches_brand": False}, "Merek di dalam tipe harus mengungkap mismatch"
 
     payload = {
         "brand": "Honda", "brand_type": "City 1.5 E Sedan", "machine_type": "Automatic",

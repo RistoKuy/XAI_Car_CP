@@ -183,7 +183,7 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
 - **Client Service & State Management**: Modul `services/api.js` membungkus fetch API dengan penanganan timeout, `hooks/usePrediction.js` mengelola state siklus inferensi (idle, loading, success, error), dan `utils/formatCurrency.js` memformat representasi mata uang Rupiah.
 
 #### 2. Lapisan Ingress & Reverse Proxy (`infra/nginx/`)
-- **Port 80 (Public Gateway)**: Menyajikan User Portal (`index.html`) dan API publik yang dibutuhkan portal (`/health`, `POST /predictions`, `/models/active`, `/stats/dataset`). Nginx membalas 404 untuk `developer.html`, aset developer, serta API administratif dan detail prediction.
+- **Port 80 (Public Gateway)**: Menyajikan User Portal (`index.html`) dan API publik yang dibutuhkan portal (`/health`, `POST /predictions`, `/models/active`, `/stats/dataset`, `/brand-types/compatibility`). Nginx membalas 404 untuk `developer.html`, aset developer, serta API administratif dan detail prediction.
 - **Port 8081 (Loopback Developer Gateway)**: Dibatasi pada interface loopback `127.0.0.1`. Menyajikan Developer Portal (`developer.html`), Swagger UI (`/docs`, `/openapi.json`), dan seluruh API developer. Request ke `index.html` publik dibalas 404.
 
 #### 3. Lapisan API & Web Gateway (`backend/app/api/`, `backend/app/schemas/`)
@@ -195,7 +195,7 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
   - `routes_dataset.py`: Upload CSV (`POST /datasets/upload`) dan metadata dataset (`GET /datasets`, `GET /datasets/{id}`), hanya via port 8081.
   - `routes_etl.py`: Riwayat audit ETL (`GET /etl/jobs`), hanya via port 8081.
   - `routes_developer.py`: Ringkasan diagnostik (`GET /developer/overview`), hanya via port 8081.
-  - `routes_stats.py`: Endpoint metrik statistik agregat listing mobil bekas (`GET /stats/dataset`).
+  - `routes_stats.py`: Statistik listing (`GET /stats/dataset`) dan kecocokan merek/tipe (`GET /brand-types/compatibility`).
 - **Schema Contracts (`backend/app/schemas/`)**: Pydantic models mendefinisikan validasi batas ketat (`1930 <= year <= 2026`, `km >= 0`, `price >= 0`) dan serialisasi JSON terstruktur.
 
 #### 4. Lapisan Domain & Service (`backend/app/services/`)
@@ -397,6 +397,7 @@ dataset + versi model + metrik. Kode:
 | GET | `/etl/jobs` | Riwayat ETL job (`?limit`, default 20), port 8081 saja |
 | GET | `/developer/overview` | Agregat backend + database + dataset/model aktif + ETL readiness, port 8081 saja |
 | GET | `/stats/dataset` | Statistik database listings (total, harga, tahun, km, merek, lokasi, histogram; filter opsional `brand`, `location`, `machine_type`, `year_min`, `year_max`) |
+| GET | `/brand-types/compatibility?brand=...&brand_type=...` | Response `{is_known, matches_brand}` dari pasangan listing unik; publik. Tipe lengkap atau awalan pada batas kata dikenali setelah normalisasi huruf, spasi, dan tanda baca. Prefiks merek pada input tipe dihapus sebelum pencocokan; tipe asing tetap diizinkan |
 
 Contoh request prediksi:
 
@@ -414,11 +415,19 @@ Contoh response:
    "features": [{"feature": "year", "value": 2021, "shap_value": 25150464}] } }
 ```
 
-Pada deployment Docker, port 80 mengembalikan 404 untuk API administratif dan `GET /predictions/{id}`. Endpoint tersebut tetap tersedia pada port developer 8081 yang hanya terikat ke loopback. API publik tetap mencakup health, prediksi, model aktif, dan statistik dataset.
+Pada deployment Docker, port 80 mengembalikan 404 untuk API administratif dan `GET /predictions/{id}`. Endpoint tersebut tetap tersedia pada port developer 8081 yang hanya terikat ke loopback. API publik mencakup health, prediksi, model aktif, statistik dataset, dan validasi kecocokan merek/tipe.
 
 Validasi Pydantic: `1930 <= year <= 2026`, `0 <= km <= 1.000.000` (batas dari
 distribusi data, dapat diubah via env `MIN_YEAR`/`MAX_YEAR`/`MAX_KM`), minimal
-satu dari `km_1`/`km_2` terisi, kategori asing ditoleransi (tetap memprediksi).
+satu dari `km_1`/`km_2` terisi. Form memeriksa pasangan merek dan tipe sebelum
+prediksi: tipe yang tercatat untuk merek lain ditolak, tipe yang tidak ada di
+dataset tetap diteruskan ke model. Nama tipe lengkap atau awalan pada batas kata
+dicocokkan setelah normalisasi huruf, spasi, dan tanda baca. Prefiks merek yang
+dikenali di awal input tipe dihapus dari kolom saat blur dan sebelum submit;
+misalnya `Honda City` menjadi `City`. Pemeriksaan hanya memakai `brand` dan
+`brand_type`, bukan transmisi, lokasi, tahun, atau kilometer. Jika endpoint
+validasi gagal, form tidak mengirim prediksi. Endpoint `POST /predictions` tetap
+menerima kategori asing.
 Training tidak diekspos sebagai endpoint (offline via `ml/scripts/`, tanpa
 auto-retraining dan tanpa auto-deploy).
 
@@ -457,7 +466,9 @@ Aturan yang dipegang: styling Tailwind CSS, satu aplikasi dua shell via hook
 `useWindowSize` (batas 768px): desktop dengan Sidebar statis, mobile dengan
 Hamburger Menu + Bottom Navigation Bar, tanpa emoji (ikon SVG inline), hasil
 disebut **estimasi model** bukan harga pasti, opsi dropdown dari dataset asli
-(47 merek, 21 lokasi), semua angka dari API, state kosong/loading/error
+(47 merek, 21 lokasi), pemeriksaan pasangan merek dan tipe memakai listing
+database sebelum prediksi, prefiks merek yang dikenali dibuang dari kolom tipe
+saat blur, semua angka dari API, state kosong/loading/error
 informatif (sebab + aksi), responsif dan keyboard-only friendly (skip link,
 kontrol native, fokus terlihat). API base via `VITE_API_URL`, default
 same-origin `/api/v1`. Bundle user tidak memuat rute/navigasi developer.
@@ -505,8 +516,9 @@ testing/                   # 5 skrip pengujian flat (run_all.py + 1..5, tanpa su
   1_data_validation.py     # Suite 1
   2_unit_testing.py        # Suite 2
   3_integration_testing.py # Suite 3
-  4_functional_testing.py  # Suite 4
+  4_functional_testing.py  # Suite 4 + Playwright Chromium E2E
   5_model_xai_validation.py # Suite 5
+requirements-test.txt      # dependensi Python untuk pengujian
 ml/scripts/                # profile_dataset, train_baseline, seed_db
 data/processed/            # hasil filter (regenerable, di-ignore git)
 artifacts/models/          # artifact versioned xgb-v1
@@ -514,6 +526,7 @@ infra/nginx/               # reverse proxy dua port (80 publik + 8081 loopback)
 docs/figures/              # aset gambar laporan: bab4/*.png (diagram) + views/**/*.jpeg
 docker-compose.yml
 .env.example
+requirements-test.txt      # backend test dependencies + Playwright
 ```
 
 ## Fase 5: Integrasi dan Pengujian
@@ -537,12 +550,12 @@ testing/
 - Menguji aturan penolakan data ETL (`REQUIRED` headers, tahun di luar batas, KM negatif/ekstrem, harga negatif, kategori kosong/whitespace).
 
 ### Suite 2: Unit Testing (`testing/2_unit_testing.py`)
-- Menjalankan 17 unit test backend Pytest dalam container (SQLite in-memory): healthcheck, validasi request Pydantic, transformasi kategorikal, endpoint predictions roundtrip, dataset detail, stats aggregations.
+- Menjalankan 20 unit test backend Pytest pada `backend/tests` (SQLite): healthcheck, validasi request Pydantic, transformasi kategorikal, endpoint predictions roundtrip, dataset detail, stats aggregations, dan kecocokan merek/tipe.
 - Menjalankan kompilasi statis `compileall` dan verifikasi `git diff --check`.
 - Menguji fungsionalitas pemformatan mata uang Rupiah pada `frontend/src/utils/formatCurrency.js`.
 
 ### Suite 3: Integration Testing (`testing/3_integration_testing.py`)
-- Menguji integrasi REST API di kedua port: API user tetap tersedia di port 80, sedangkan `GET /predictions/{id}` dan endpoint administratif hanya tersedia di port 8081.
+- Menguji integrasi REST API di kedua port: API user dan `/brand-types/compatibility` tersedia di port 80; pemeriksaan API membuktikan `Datsun + Honda City` mismatch; `GET /predictions/{id}` dan endpoint administratif hanya tersedia di port 8081.
 - Menguji upload CSV: port 80 menolak upload dengan 404, port 8081 menerima upload valid, dan data dengan mode/header/listing tidak valid ditolak dengan 400.
 - Memverifikasi isolasi Nginx: port 80 memblokir halaman/aset developer dan API administratif (HTTP 404); port 8081 loopback menyediakan API developer serta Swagger UI dan memblokir index publik (HTTP 404).
 
@@ -550,7 +563,8 @@ testing/
 - Memverifikasi proses build produksi Vite multi-page (`npm run build`) yang menghasilkan dua bundle terpisah: `index.html` (User Portal) dan `developer.html` (Developer Portal).
 - Memastikan tidak ada bundle chunk developer yang bocor ke dalam bundle publik.
 - Mengaudit seluruh source code frontend (`frontend/src/`) untuk menjamin 0 karakter emoji dan ketiadaan endpoint hardcoded.
-- Memvalidasi matriks use-case fungsional sistem (UC1 s.d. UC7).
+- Menguji form di Chromium Playwright melalui `E2E_BASE_URL`: Geely + Avanza dan Datsun + Honda City diblokir tanpa request prediksi; prefiks Honda di kolom tipe dibuang; tipe asing menghasilkan estimasi; tidak ada error JavaScript.
+- Memvalidasi form sebelum prediksi serta matriks use-case fungsional sistem (UC1 s.d. UC7).
 
 ### Suite 5: Model & XAI Validation (`testing/5_model_xai_validation.py`)
 - Memverifikasi integritas kontrak 6 file artifact pada `artifacts/models/xgboost/xgb-v1/`.
@@ -563,24 +577,30 @@ testing/
 Pre-task: `git log -n 10 --oneline`, `git status --short`, `git diff --check`; baca `AGENTS.md`, `README.md`, `.env.example`, header `dataset.csv`. Petakan stack `backend/app/{api,core,db,ml,repositories,schemas,services}`, `ml/scripts/`, `frontend/src/`, `artifacts/models/xgboost/xgb-v1/`, `testing/`. Jangan `git commit` tanpa approval; jangan timpa `artifacts/.../xgb-v1/` (retrain uji pakai `ARTIFACT_ROOT` temp); env kunci `MIN_YEAR=1930,MAX_YEAR=2026,MAX_KM=1000000,INFERENCE_TIMEOUT_S=10,RANDOM_SEED=42`.
 
 - **Suite 1 — Data Validation**: `python ml/scripts/profile_dataset.py` harus menghasilkan `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553` (`Baru=1126` dibuang), korelasi `KM_1-KM_2 ~0.999` (pakai `km_1`), `brand~51, brand_type~2002, location~22`, `year 1975-2025`. Quality check independen: duplikat=0, `price<=0`=0, year/km di luar batas=0, kolom teks mentah tidak jadi fitur. Aturan ETL (`etl_service.py:11-55`): tolak header hilang, `listing__type=Baru`, year/km/price invalid, kategori kosong, mode selain update/replace.
-- **Suite 2 — Unit Testing**: `cd backend && python -m pytest tests -q` (SQLite isolasi via `conftest.py`) — baseline `17 passed`. Cakupan: `CategoricalPreprocessor` (kategori asing -> `pd.NA`), `ModelManager.predict_row` (6 fitur, sort `abs(shap)`), `PredictionService` (fallback `km_1 ?? km_2`, `price=max(0,round)`, log best-effort), skema Pydantic (`year`/`km` invalid -> 422, `km_1=km_2=None` -> 422, `extra=forbid`), `normalize_mode`/`_parse_row`, repository roundtrip, `formatCurrency.js`. Verifikasi statis `compileall` + `git diff --check` bersih.
-- **Suite 3 — Integration Testing**: payload kanonis `{"brand":"Honda","brand_type":"City 1.5 E Sedan","machine_type":"Automatic","location":"DKI Jakarta","year":2021,"km_1":45000,"km_2":45000}`. `GET /health` -> 200 (`xgb-v1`) / 503 bila model belum load; `POST /predictions` -> 200 (6 fitur, `currency=IDR`); detail `/predictions/{id}` -> 404 di port 80 dan roundtrip 200 di port 8081; `/datasets`, `/etl/jobs`, `/developer/overview`, dan `/models` hanya tersedia di port 8081; `/models/active` dan `/stats/dataset` tetap publik. Upload dataset publik -> 404; ETL `update` via port 8081 -> `append valid_rows=2`, `replace` -> `replaced=true`; header/mode/tipe salah dan semua-`Baru` -> 400; kategori asing -> 200, tipe/numerik salah -> 422. Docker E2E: `compose config/up/ps`, curl health/predict/overview, postgres privat, artifact read-only, `model_version` tertelusur ke baris `predictions`.
-- **Suite 4 — Functional Testing**: `npm run build` dua entry terisolasi (`developer-*.js` tidak bocor ke bundle publik), audit 0 emoji + tanpa hardcode di `frontend/src/`, matriks UC1-UC7 (User Umum: estimasi + SHAP, dashboard; Developer: estimasi via Playground, overview, upload dataset + ETL, riwayat ETL, models, API explorer), state kosong/loading/error informatif, responsif 768px, keyboard-friendly, kontras WCAG AA.
+- **Suite 2: Unit Testing**: `cd backend && python -m pytest tests -q` (SQLite isolasi via `conftest.py`). Cakupan: `CategoricalPreprocessor` (kategori asing -> `pd.NA`), `ModelManager.predict_row` (6 fitur, sort `abs(shap)`), `PredictionService` (fallback `km_1 ?? km_2`, `price=max(0,round)`, log best-effort), skema Pydantic (`year`/`km` invalid -> 422, `km_1=km_2=None` -> 422, `extra=forbid`), `normalize_mode`/`_parse_row`, repository roundtrip, kecocokan merek/tipe untuk model dikenal dan asing, `formatCurrency.js`. Verifikasi statis `compileall` + `git diff --check` bersih.
+- **Suite 3: Integration Testing**: payload kanonis `{"brand":"Honda","brand_type":"City 1.5 E Sedan","machine_type":"Automatic","location":"DKI Jakarta","year":2021,"km_1":45000,"km_2":45000}`. `GET /health` -> 200 (`xgb-v1`) / 503 bila model belum load; `/brand-types/compatibility` memeriksa pasangan yang tercatat di port publik; `POST /predictions` -> 200 (6 fitur, `currency=IDR`); detail `/predictions/{id}` -> 404 di port 80 dan roundtrip 200 di port 8081; `/datasets`, `/etl/jobs`, `/developer/overview`, dan `/models` hanya tersedia di port 8081; `/models/active` dan `/stats/dataset` tetap publik. Upload dataset publik -> 404; ETL `update` via port 8081 -> `append valid_rows=2`, `replace` -> `replaced=true`; header/mode/tipe salah dan semua-`Baru` -> 400; kategori asing -> 200, tipe/numerik salah -> 422. Docker E2E: `compose config/up/ps`, curl health/predict/overview, postgres privat, artifact read-only, `model_version` tertelusur ke baris `predictions`.
+- **Suite 4: Functional Testing**: `npm run build` dua entry terisolasi (`developer-*.js` tidak bocor ke bundle publik), audit 0 emoji + tanpa hardcode di `frontend/src/`, matriks UC1-UC7, dan browser E2E Playwright pada `E2E_BASE_URL`. Browser membuktikan Geely + Avanza serta Datsun + Honda City tidak mengirim prediksi, prefiks merek dibuang dari input tipe, tipe asing menghasilkan estimasi, dan tidak ada error JavaScript.
 - **Suite 5 — Model & XAI Validation**: kontrak 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`. Retrain uji seed 42 ke dir temp: gate `R2>=0.93, MAPE<=9%`, toleransi ±10%. XAI via `predict_row` pada 5 skenario (tipikal, km ekstrem, tahun 1975, kategori asing, fallback km): 6 fitur, `base>0`, `price>=0`, additivitas `|base+sum(shap)-price|<=Rp1.000`, deterministik, latensi < `INFERENCE_TIMEOUT_S`. SHAP global opsional (`TreeExplainer` 200 baris -> shape `(200,6)`; skip di Python 3.13 = skipped bukan fail).
 
 ### Cara menjalankan
 
-Prasyarat: Docker Compose aktif (`docker compose up -d`), Python 3.11+, Node.js.
+Prasyarat: Docker Compose, Node.js, `uv`, dan Python 3.11.
 
-```bash
-python testing/run_all.py
-# atau per suite:
-python testing/1_data_validation.py
-python testing/2_unit_testing.py
-python testing/3_integration_testing.py
-python testing/4_functional_testing.py
-python testing/5_model_xai_validation.py
+```powershell
+uv python install 3.11
+uv venv --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements-test.txt
+.venv\Scripts\python.exe -m playwright install chromium
+
+# Menghapus volume ini menghapus seluruh data PostgreSQL lokal.
+docker compose down --volumes --remove-orphans
+docker compose up -d --build --wait
+
+$env:E2E_BASE_URL = "http://localhost"
+.venv\Scripts\python.exe testing\run_all.py
 ```
+
+Suite 4 membutuhkan stack Docker yang aktif dan `E2E_BASE_URL` yang menunjuk ke User Portal. Tanpa Docker, jalankan tes statis secara terpisah atau lewati Suite 4. Semua suite Python dijalankan oleh interpreter `.venv` melalui runner.
 
 ### Hasil eksekusi resmi (13 Okt 2026, commit `e96a380`) — verdict GO
 
@@ -1265,7 +1285,7 @@ Tabel 4.4 Kebutuhan fungsional (*Functional Requirement*)
 | FR-10 | Sistem menyediakan overview diagnostik untuk Developer Portal. | `GET /developer/overview` |
 | FR-11 | Sistem menyediakan statistik agregat listing untuk dashboard. | `GET /stats/dataset` |
 | FR-12 | Sistem menyediakan endpoint kesehatan yang melaporkan kesiapan model. | `GET /health` |
-| FR-13 | User Portal menampilkan formulir, kartu hasil estimasi, dan visual SHAP. | Frontend user |
+| FR-13 | User Portal memeriksa pasangan merek dan tipe sebelum prediksi, lalu menampilkan hasil estimasi dan visual SHAP. | Frontend user, `GET /brand-types/compatibility` |
 | FR-14 | Developer Portal menyediakan enam modul (overview, datasets, ETL, models, playground, API explorer). | Frontend developer |
 
 ### 4.3.4 Non-Functional Requirement
@@ -1530,6 +1550,7 @@ Tabel 4.7 Ringkasan kontrak REST API `/api/v1`
 | GET | `/etl/jobs` | Riwayat eksekusi ETL | Daftar log pekerjaan; port 8081 saja |
 | GET | `/developer/overview` | Ringkasan operasional sistem | Status backend, database, model, dan ETL; port 8081 saja |
 | GET | `/stats/dataset` | Statistik agregat listing | Mengembalikan metrik ringkasan, distribusi harga, transmisi, dan tahun |
+| GET | `/brand-types/compatibility` | Kecocokan merek dan tipe | Memeriksa pasangan dari listing; tipe yang tidak dikenal tetap diizinkan |
 
 Untuk menjamin keamanan arsitektur, isolasi jaringan diterapkan menggunakan Nginx
 dengan konfigurasi port terpisah, seperti dirangkum pada Tabel 4.8.
@@ -1645,9 +1666,9 @@ Tabel 4.10 Rangkaian lima suite pengujian sistem
 | Suite | Skrip pengujian | Fokus pengujian | Kriteria keberhasilan |
 |---|---|---|---|
 | Suite 1 | `1_data_validation.py` | Profiling dataset mentah dan kepatuhan aturan penolakan ETL | Memastikan 22.679 baris mentah, 21.553 baris Bekas/Used, korelasi jarak tempuh 0,999, serta verifikasi 8 skenario penolakan data invalid |
-| Suite 2 | `2_unit_testing.py` | Unit test backend Pytest dalam memori SQLite dan analisis statis | Menjalankan 17 uji unit backend (lolos 100%), kompilasi statis `compileall` bersih, dan uji pemformat mata uang Rupiah |
+| Suite 2 | `2_unit_testing.py` | Unit test backend Pytest dalam memori SQLite dan analisis statis | Menjalankan 20 uji unit backend, kompilasi statis `compileall` bersih, dan uji pemformat mata uang Rupiah |
 | Suite 3 | `3_integration_testing.py` | Integrasi endpoint REST API live dan isolasi keamanan Nginx | API user tetap tersedia di port 80; endpoint administratif/detail prediction diblokir 404 di port 80 dan tersedia di port 8081; upload publik ditolak, upload developer dan penolakan data invalid teruji |
-| Suite 4 | `4_functional_testing.py` | Verifikasi build produksi antarmuka dan matriks fungsi use case | Memverifikasi pemisahan chunk developer dari bundle publik, verifikasi 0 emoji, dan kepatuhan skenario use case UC1 sampai UC7 |
+| Suite 4 | `4_functional_testing.py` | Verifikasi build produksi, audit frontend, dan browser E2E | Memverifikasi pemisahan chunk developer, 0 emoji, mismatch merek/tipe tanpa request prediksi, tipe asing menghasilkan estimasi, dan UC1 sampai UC7 |
 | Suite 5 | `5_model_xai_validation.py` | Integritas artefak model, reproduksibilitas, dan aditivitas SHAP | Menjamin keberadaan 6 berkas artefak, keberhasilan retrain seed 42 ($R^2 \ge 0,93$, MAPE $\le 9\%$), dan residu SHAP $\le 	ext{Rp1.000}$ |
 
 ## 4.5 Implementasi
@@ -1768,8 +1789,8 @@ of Concerns*) melalui enam lapisan arsitektur utama:
      kesehatan (`routes_health.py`), inferensi dan audit log (`routes_prediction.py`),
      informasi katalog model (`routes_model.py`), streaming upload berkas
      (`routes_dataset.py`), pemantauan riwayat ETL (`routes_etl.py`), diagnosa
-     kesehatan sistem (`routes_developer.py`), dan kalkulasi statistik agregat
-     (`routes_stats.py`).
+     kesehatan sistem (`routes_developer.py`), statistik listing, dan validasi
+     kecocokan merek/tipe (`routes_stats.py`).
    - *Pydantic Schema Validation*: Melakukan inspeksi ketat terhadap parameter input
      (misalnya tahun pembuatan kendaraan, nilai kilometer, dan harga) untuk mencegah
      injeksi data tidak valid sebelum menyentuh lapisan service.

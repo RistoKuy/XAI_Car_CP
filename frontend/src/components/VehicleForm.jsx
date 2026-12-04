@@ -1,5 +1,6 @@
 import { useState } from "react";
 import options from "../data/options.json";
+import { checkBrandTypeCompatibility } from "../services/api.js";
 
 const LABELS = {
   brand: "Merek",
@@ -12,6 +13,16 @@ const LABELS = {
 };
 
 const empty = { brand: "", brand_type: "", machine_type: "", location: "", year: "", km_1: "", km_2: "" };
+const brandPrefixes = options.brand.map((brand) => brand.match(/[\p{L}\p{N}]+/gu).map((word) => word.toLowerCase()))
+  .sort((a, b) => b.join(" ").length - a.join(" ").length);
+
+function removeBrandPrefix(value) {
+  const words = [...value.matchAll(/[\p{L}\p{N}]+/gu)];
+  const prefix = brandPrefixes.find((brand) => brand.every((word, index) => words[index]?.[0].toLowerCase() === word));
+  if (!prefix || words.length <= prefix.length) return value.trim();
+  const end = words[prefix.length - 1].index + words[prefix.length - 1][0].length;
+  return value.slice(end).replace(/^[\W_]+/u, "").trim();
+}
 
 function validate(v) {
   const errors = {};
@@ -46,26 +57,54 @@ function Field({ id, label, error, children, hint }) {
 export function VehicleForm({ onSubmit, loading }) {
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [checking, setChecking] = useState(false);
 
-  const set = (k) => (e) => setValues((v) => ({ ...v, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    setValues((v) => ({ ...v, [k]: e.target.value }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[k];
+      if (k === "brand" || k === "brand_type") delete next.brand_type;
+      return next;
+    });
+    setFormError("");
+  };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const errs = validate(values);
     setErrors(errs);
+    setFormError("");
     if (Object.keys(errs).length > 0) {
       document.getElementById(Object.keys(errs)[0])?.focus();
       return;
     }
-    onSubmit({
+
+    const payload = {
       brand: values.brand.trim(),
-      brand_type: values.brand_type.trim(),
+      brand_type: removeBrandPrefix(values.brand_type),
       machine_type: values.machine_type,
       location: values.location,
       year: Number(values.year),
       km_1: values.km_1 === "" ? null : Number(values.km_1),
       km_2: values.km_2 === "" ? null : Number(values.km_2),
-    });
+    };
+    setChecking(true);
+    try {
+      const check = await checkBrandTypeCompatibility(payload.brand, payload.brand_type);
+      if (check.is_known && !check.matches_brand) {
+        setErrors((prev) => ({ ...prev, brand_type: "Tipe ini tercatat dengan merek lain. Periksa kembali merek dan tipe." }));
+        document.getElementById("brand_type")?.focus();
+        return;
+      }
+    } catch (error) {
+      setFormError(error.message);
+      return;
+    } finally {
+      setChecking(false);
+    }
+    onSubmit(payload);
   };
 
   const inputProps = (id) => ({
@@ -73,10 +112,11 @@ export function VehicleForm({ onSubmit, loading }) {
     className: "field-input",
     "aria-invalid": errors[id] ? "true" : undefined,
     "aria-describedby": errors[id] ? `${id}-error` : `${id}-hint`,
+    disabled: checking,
   });
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Formulir data kendaraan">
+    <form onSubmit={submit} noValidate aria-label="Formulir data kendaraan" aria-busy={checking}>
       <div className="my-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-5">
         <Field id="brand" label="Merek" error={errors.brand}>
           <select {...inputProps("brand")} value={values.brand} onChange={set("brand")}>
@@ -86,7 +126,8 @@ export function VehicleForm({ onSubmit, loading }) {
         </Field>
         <Field id="brand_type" label="Tipe" error={errors.brand_type} hint="Tulis tipe lengkap, contoh: City 1.5 E Sedan.">
           <input {...inputProps("brand_type")} list="brand-type-list" value={values.brand_type}
-            onChange={set("brand_type")} placeholder="cth: City 1.5 E Sedan" autoComplete="off" />
+            onChange={set("brand_type")} onBlur={(e) => setValues((v) => ({ ...v, brand_type: removeBrandPrefix(e.target.value) }))}
+            placeholder="cth: City 1.5 E Sedan" autoComplete="off" />
           <datalist id="brand-type-list">
             {options.brand_type_top.map((t) => <option key={t} value={t} />)}
           </datalist>
@@ -116,9 +157,10 @@ export function VehicleForm({ onSubmit, loading }) {
             placeholder="cth: 45000" min="0" step="1" inputMode="numeric" />
         </Field>
       </div>
-      <button type="submit" className="btn-primary" disabled={loading}>
-        {loading ? "Menghitung..." : "Hitung estimasi"}
+      <button type="submit" className="btn-primary" disabled={loading || checking}>
+        {checking ? "Memeriksa merek dan tipe..." : loading ? "Menghitung..." : "Hitung estimasi"}
       </button>
+      {formError && <p className="mt-2 text-sm font-semibold text-rust" role="alert">{formError}</p>}
     </form>
   );
 }

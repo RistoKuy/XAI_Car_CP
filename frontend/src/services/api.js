@@ -38,6 +38,8 @@ export const getDatasetStats = (params = {}, opts) => {
   ).toString();
   return request(`/stats/dataset${qs ? `?${qs}` : ""}`, opts);
 };
+export const checkBrandTypeCompatibility = (brand, brandType, opts) =>
+  request(`/brand-types/compatibility?${new URLSearchParams({ brand, brand_type: brandType })}`, opts);
 export const createPrediction = (payload, opts) => request("/predictions", { ...opts, method: "POST", body: payload });
 export const listDatasets = (opts) => request("/datasets", opts);
 export const getDataset = (id, opts) => request(`/datasets/${id}`, opts);

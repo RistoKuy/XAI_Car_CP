@@ -5,6 +5,12 @@ from app.db.models import Listing
 from app.repositories import listing_repository
 
 
+def brand_type_compatibility(db: Session, brand: str, brand_type: str) -> dict:
+    brands = listing_repository.brands_for_type(db, brand_type)
+    normalized_brand = listing_repository.normalize_name(brand)
+    return {"is_known": bool(brands), "matches_brand": normalized_brand in {listing_repository.normalize_name(item) for item in brands}}
+
+
 def dataset_stats(db: Session, bins: int = 12, f: dict | None = None) -> dict:
     seeded = listing_repository.count(db) > 0
     ov = listing_repository.overview(db, f)

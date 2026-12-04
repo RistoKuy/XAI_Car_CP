@@ -12,6 +12,7 @@ const ENDPOINTS = [
   ["GET", "/api/v1/etl/jobs", "Riwayat ETL job"],
   ["GET", "/api/v1/developer/overview", "Agregat overview Developer Portal"],
   ["GET", "/api/v1/stats/dataset", "Statistik dataset terkurasi"],
+  ["GET", "/api/v1/brand-types/compatibility", "Validasi pasangan merek dan tipe"],
 ];
 
 export function DevApi() {
