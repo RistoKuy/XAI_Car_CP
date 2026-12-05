@@ -423,7 +423,3 @@ metadata dan prediction log, serta `docker compose up` menjalankan stack.
 Urutan kerja: ML baseline dan artifact freeze, dataset/ETL, backend/model
 management, Developer Portal, User Portal, lalu containerization dan E2E.
 Training tetap offline/manual tanpa endpoint auto-retraining.
-
-Lanjutan TA yang kompatibel: authentication/RBAC, monitoring, scheduled ETL,
-CI/CD deployment, Random Forest/LightGBM comparison, LIME, dan analisis
-konsistensi explanation.
