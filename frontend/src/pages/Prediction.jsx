@@ -5,6 +5,10 @@ import { ShapWaterfall } from "../components/ShapWaterfall.jsx";
 import { ShapBarChart } from "../components/ShapBarChart.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/LoadingState.jsx";
 
+/**
+ * Halaman Estimasi Harga User Portal.
+ * Menggabungkan formulir input kendaraan dengan kartu hasil prediksi dan visualisasi SHAP.
+ */
 export function Prediction() {
   const { status, data, error, predict, reset } = usePrediction();
 

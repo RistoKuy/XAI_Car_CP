@@ -1,3 +1,5 @@
+# Model ORM SQLAlchemy untuk dataset, job ETL, listing, versi model, metrik, dan prediksi.
+
 import uuid
 
 from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, Numeric, String, func
@@ -7,13 +9,17 @@ from sqlalchemy import Uuid
 
 
 class Base(DeclarativeBase):
+    # Basis deklaratif untuk seluruh model ORM.
+
     pass
 
 
+# Gunakan JSONB di PostgreSQL dan fallback ke JSON generik di SQLite untuk unit test.
 PayloadJSON = JSONB().with_variant(JSON(), "sqlite")
 
 
 class Dataset(Base):
+    # Metadata dan jumlah baris hasil ingesti untuk satu dataset.
     __tablename__ = "datasets"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(128))
@@ -27,6 +33,7 @@ class Dataset(Base):
 
 
 class EtlJob(Base):
+    # Catatan audit untuk satu proses ingesti ETL CSV.
     __tablename__ = "etl_jobs"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("datasets.id"), nullable=True)
@@ -42,6 +49,7 @@ class EtlJob(Base):
 
 
 class Listing(Base):
+    # Baris listing mobil bekas yang sudah dinormalisasi.
     __tablename__ = "listings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     dataset_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("datasets.id"))
@@ -58,6 +66,7 @@ class Listing(Base):
 
 
 class ModelVersion(Base):
+    # Versi model ML terdaftar beserta path artefak dan status aktif.
     __tablename__ = "model_versions"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("datasets.id"), nullable=True)
@@ -70,6 +79,7 @@ class ModelVersion(Base):
 
 
 class ModelMetric(Base):
+    # Metrik evaluasi (MAE, RMSE, MAPE, R2) untuk satu split versi model.
     __tablename__ = "model_metrics"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     model_version_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("model_versions.id"))
@@ -81,6 +91,7 @@ class ModelMetric(Base):
 
 
 class Prediction(Base):
+    # Hasil inferensi tersimpan beserta payload input dan penjelasan SHAP.
     __tablename__ = "predictions"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     model_version_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("model_versions.id"))

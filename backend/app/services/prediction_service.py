@@ -1,3 +1,5 @@
+# Layanan prediksi yang mengorkestrasi inferensi, penjelasan SHAP, dan pencatatan best-effort.
+
 import uuid
 
 from sqlalchemy.orm import Session
@@ -10,6 +12,7 @@ from app.services.model_manager import get_manager
 
 
 def predict(payload: PredictionRequest, db: Session) -> PredictionResponse:
+    # Jalankan prediksi harga dengan penjelasan SHAP dan catat hasil jika model aktif tersedia.
     s = get_settings()
     row = {"year": payload.year, "km_1": payload.effective_km_1, "brand": payload.brand,
            "machine_type": payload.machine_type, "location": payload.location,
@@ -19,6 +22,7 @@ def predict(payload: PredictionRequest, db: Session) -> PredictionResponse:
     prediction_id = uuid.uuid4()
     input_payload = payload.model_dump() | {"km_1_effective": row["km_1"]}
     shap_payload = {"base_value": base, "features": features}
+    # Penyimpanan bersifat best-effort agar kegagalan tulis DB tidak menghalangi respons inferensi.
     try:
         mv = model_repository.get_active(db, s.MODEL_VERSION)
         if mv is not None:

@@ -8,23 +8,30 @@ import { MobileView } from "./components/MobileView.jsx";
 // (state formulir tidak terbawa saat memutar/me-resize layar).
 // Entry User Portal saja: Developer Portal hidup di entry + port
 // terpisah (developer.html) dan tidak ada di bundle ini.
+/** Memetakan hash URL saat ini menjadi identifier halaman aktif. */
 function route() {
   if (window.location.hash === "#/prediksi") return "prediksi";
   if (window.location.hash === "#/data") return "data";
   return "beranda";
 }
 
+/**
+ * Komponen root User Portal.
+ * Mengelola routing berbasis hash, preferensi tema (light/dark), dan pemilihan shell desktop/mobile.
+ */
 export function App() {
   const { isMobile } = useWindowSize(768);
   const [page, setPage] = useState(route());
   const [theme, setTheme] = useState(() => localStorage.getItem("auto-value-theme") || "light");
 
+  // Sinkronkan state halaman ketika hash URL berubah.
   useEffect(() => {
     const onHash = () => setPage(route());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // Terapkan atribut tema ke elemen root dan simpan ke localStorage.
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("auto-value-theme", theme);

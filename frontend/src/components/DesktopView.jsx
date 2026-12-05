@@ -1,6 +1,7 @@
 import { PageContent } from "./PageContent.jsx";
 import { BrandMark, NAV_ITEMS } from "./navItems.jsx";
 
+/** Tombol pengubah tema terang/gelap pada header desktop. */
 function ThemeToggle({ theme, onToggleTheme }) {
   return (
     <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label={`Gunakan mode ${theme === "light" ? "gelap" : "terang"}`}>
@@ -10,6 +11,10 @@ function ThemeToggle({ theme, onToggleTheme }) {
   );
 }
 
+/**
+ * Shell layout desktop (>=768px) dengan topbar navigasi horizontal,
+ * indikator status model aktif, dan area konten utama.
+ */
 export function DesktopView({ page, theme, onToggleTheme }) {
   return (
     <div className="app-shell min-h-screen bg-paper">

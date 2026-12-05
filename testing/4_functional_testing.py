@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Suite 4: Functional Testing & Frontend Quality Gate."""
+# Suite 4: Pengujian Fungsional dan Gerbang Kualitas Frontend.
 import os
 import re
 import subprocess
@@ -11,6 +11,7 @@ FRONTEND_DIR = REPO_ROOT / "frontend"
 SRC_DIR = FRONTEND_DIR / "src"
 
 def test_4_1_vite_build():
+    # Jalankan production build Vite dan verifikasi chunk entry index.html serta developer.html terpisah.
     print("--- [4.1] Vite Production Build & Dual-Entry Chunks ---")
     cmd = ["npm", "run", "build"]
     res = subprocess.run(cmd, cwd=FRONTEND_DIR, capture_output=True, text=True, shell=True)
@@ -28,6 +29,7 @@ def test_4_1_vite_build():
     print(f" PASS: Vite multi-page build berhasil menghasilkan entry index.html & developer.html terisolasi")
 
 def test_4_2_emoji_audit():
+    # Pastikan tidak ada karakter emoji di seluruh berkas sumber frontend/src.
     print("--- [4.2] Audit Zero Emoji di Seluruh Frontend ---")
     emoji_pattern = re.compile(r"[\U00010000-\U0010ffff]", flags=re.UNICODE)
     found = []
@@ -43,6 +45,7 @@ def test_4_2_emoji_audit():
     print(" PASS: 0 karakter emoji di seluruh frontend/src (aturan No Emojis in Frontend terpenuhi)")
 
 def test_4_3_hardcoding_audit():
+    # Pastikan tidak ada URL localhost yang di-hardcode di berkas sumber frontend/src.
     print("--- [4.3] Audit Zero Hardcoding Endpoint di Frontend ---")
     hardcoded = []
     target_pattern = re.compile(r"http://localhost:(8000|8081|5432)")
@@ -58,6 +61,7 @@ def test_4_3_hardcoding_audit():
     print(" PASS: Tidak ada hardcoded localhost URL di frontend/src (menggunakan env / dynamic origin)")
 
 def test_4_4_brand_type_precheck():
+    # Verifikasi urutan eksekusi di VehicleForm agar prediksi menunggu hasil validasi merek dan tipe.
     print("--- [4.4] Validasi Merek dan Tipe Sebelum Prediksi ---")
     form = (SRC_DIR / "components" / "VehicleForm.jsx").read_text(encoding="utf-8")
     check = form.index("await checkBrandTypeCompatibility")
@@ -69,6 +73,7 @@ def test_4_4_brand_type_precheck():
     print(" PASS: Mismatch dikenal diblokir; tipe asing tetap dapat diteruskan")
 
 def test_4_6_playwright_browser():
+    # Jalankan pengujian E2E browser dengan Playwright untuk skenario mismatch merek/tipe, pembersihan prefiks, dan tipe asing.
     print("--- [4.6] Browser E2E via Playwright ---")
     from playwright.sync_api import sync_playwright
 
@@ -119,6 +124,7 @@ def test_4_6_playwright_browser():
 
 
 def test_4_5_use_cases_matrix():
+    # Verifikasi daftar matriks use case fungsional UC1 hingga UC7.
     print("--- [4.5] Verifikasi Use Case UC1 - UC7 ---")
     use_cases = [
         ("UC1", "Hitung Estimasi Harga dan Penjelasan SHAP (User + Dev)", True),

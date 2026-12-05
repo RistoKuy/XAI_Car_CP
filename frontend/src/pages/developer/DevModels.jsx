@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listModels } from "../../services/api.js";
 
+/** Halaman Model Registry Developer Portal yang menampilkan versi model, status aktif, dan metrik per split. */
 export function DevModels() {
   const [models, setModels] = useState([]);
   const [error, setError] = useState("");

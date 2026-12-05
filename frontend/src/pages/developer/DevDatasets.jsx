@@ -6,6 +6,7 @@ const MODES = [
   { value: "replace", label: "Replace", hint: "Hapus seluruh data lama, lalu isi dengan dataset baru." },
 ];
 
+/** Halaman manajemen dataset Developer Portal untuk mengunggah CSV baru dan melihat daftar dataset tersimpan. */
 export function DevDatasets() {
   const [file, setFile] = useState(null);
   const [mode, setMode] = useState("update");

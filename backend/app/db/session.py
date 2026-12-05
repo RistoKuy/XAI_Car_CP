@@ -1,3 +1,5 @@
+# Engine database, factory sesi, dan dependency FastAPI.
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -11,6 +13,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 def get_db():
+    # Sediakan sesi SQLAlchemy per request dan tutup setelah selesai.
     db = SessionLocal()
     try:
         yield db

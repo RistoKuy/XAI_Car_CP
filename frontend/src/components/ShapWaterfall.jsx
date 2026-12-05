@@ -1,5 +1,6 @@
 import { formatIDR, formatNumber, formatSignedIDR } from "../utils/formatCurrency.js";
 
+/** Pemetaan nama fitur teknis backend ke label Bahasa Indonesia untuk UI. */
 export const FEATURE_LABELS = {
   year: "Tahun",
   km_1: "Kilometer",
@@ -9,11 +10,16 @@ export const FEATURE_LABELS = {
   location: "Lokasi",
 };
 
+/** Format nilai fitur untuk ditampilkan di sebelah label fitur. */
 export function formatFeatureValue(feature, value) {
   if (feature === "km_1") return `${formatNumber(value)} km`;
   return String(value);
 }
 
+/**
+ * Grafik waterfall dua arah yang menunjukkan bagaimana setiap fitur
+ * menggeser nilai dasar (base_value) menuju harga prediksi akhir.
+ */
 export function ShapWaterfall({ explanation, predictedPrice }) {
   const max = Math.max(1, ...explanation.features.map((f) => Math.abs(f.shap_value)));
   return (

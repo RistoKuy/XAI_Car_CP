@@ -1,12 +1,17 @@
 import { useCallback, useRef, useState } from "react";
 import { createPrediction } from "../services/api.js";
 
+/**
+ * Hook untuk mengelola siklus hidup permintaan prediksi harga mobil bekas:
+ * status (idle/loading/success/error), hasil prediksi, pesan error, dan pembatalan request.
+ */
 export function usePrediction() {
   const [status, setStatus] = useState("idle");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
+  // Kirim payload kendaraan ke API prediksi; batalkan request sebelumnya jika masih berjalan.
   const predict = useCallback(async (payload) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -26,6 +31,7 @@ export function usePrediction() {
     }
   }, []);
 
+  // Kembalikan state hook ke kondisi awal dan batalkan request aktif.
   const reset = useCallback(() => {
     abortRef.current?.abort();
     setStatus("idle");

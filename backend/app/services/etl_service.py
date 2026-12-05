@@ -1,3 +1,5 @@
+# Layanan ETL CSV streaming untuk memvalidasi dan meng-ingesti listing mobil bekas.
+
 import csv
 import io
 import uuid
@@ -14,6 +16,7 @@ CHUNK = 2000
 
 
 def normalize_mode(mode: str | None) -> str:
+    # Petakan alias mode unggah dari pengguna menjadi 'append' atau 'replace'.
     m = (mode or "append").strip().lower()
     if m in ("update", "append", "tambah", "add"):
         return "append"
@@ -23,6 +26,7 @@ def normalize_mode(mode: str | None) -> str:
 
 
 def _get_or_create_dataset(db: Session) -> Dataset:
+    # Kembalikan baris Dataset terkonfigurasi, atau buat jika belum ada.
     s = get_settings()
     ds = db.query(Dataset).filter(Dataset.name == s.DATASET_NAME).first()
     if ds is None:
@@ -33,6 +37,7 @@ def _get_or_create_dataset(db: Session) -> Dataset:
 
 
 def _parse_row(r: dict, s) -> dict | None:
+    # Validasi dan normalisasi satu baris CSV, kembalikan None jika ditolak.
     if r.get("listing__type") not in ALLOWED_TYPES:
         return None
     try:
@@ -56,6 +61,7 @@ def _parse_row(r: dict, s) -> dict | None:
 
 
 def run_etl(db: Session, raw, filename: str, mode: str) -> dict:
+    # Validasi header/baris CSV, insert streaming listing valid, dan catat metrik job ETL.
     s = get_settings()
     mode = normalize_mode(mode)
     ds = _get_or_create_dataset(db)

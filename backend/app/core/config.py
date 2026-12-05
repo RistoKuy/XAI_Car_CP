@@ -1,9 +1,13 @@
+# Konfigurasi aplikasi berbasis environment menggunakan Pydantic settings.
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    # Pengaturan runtime yang dimuat dari variabel environment.
+
     DATABASE_URL: str = "postgresql+psycopg://app@postgres:5432/carprice"
     MODEL_DIR: str = "./artifacts/models/xgboost/xgb-v1"
     MODEL_VERSION: str = "xgb-v1"
@@ -21,9 +25,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_list(self) -> list[str]:
+        # Kembalikan daftar origin CORS yang diizinkan.
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
 
 @lru_cache
 def get_settings() -> Settings:
+    # Kembalikan instance Settings yang di-cache.
     return Settings()

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Master Test Orchestrator for OtoValue.
-Executes all 5 test suites sequentially and outputs a consolidated test report.
-"""
+# Orkestrator Pengujian Utama untuk OtoValue.
+# Menjalankan seluruh 5 suite pengujian secara berurutan dan menampilkan laporan hasil gabungan.
 import subprocess
 import sys
 import time
@@ -18,6 +17,8 @@ SUITES = [
 ]
 
 def main():
+    # Jalankan seluruh suite pengujian secara berurutan dan cetak ringkasan akhir.
+    # Pastikan skrip berjalan di dalam virtual environment .venv
     if sys.prefix == sys.base_prefix:
         raise SystemExit("Jalankan pengujian memakai virtual environment .venv")
     print("=" * 70)

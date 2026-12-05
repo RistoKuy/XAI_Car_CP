@@ -1,6 +1,14 @@
+/**
+ * Klien HTTP terpusat untuk komunikasi dengan backend FastAPI.
+ * Seluruh URL dasar dan batas waktu diambil dari environment variable Vite.
+ */
 const BASE = (import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
 const TIMEOUT = Number(import.meta.env.VITE_API_TIMEOUT_MS || 20000);
 
+/**
+ * Helper fetch generik dengan timeout, dukungan AbortSignal eksternal,
+ * dan normalisasi pesan error dari respons JSON backend.
+ */
 async function request(path, { method = "GET", body, signal } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
@@ -29,28 +37,44 @@ async function request(path, { method = "GET", body, signal } = {}) {
   }
 }
 
+/** Cek kesehatan layanan backend dan versi model aktif. */
 export const getHealth = (opts) => request("/health", opts);
+/** Ambil metadata model XGBoost yang sedang aktif. */
 export const getActiveModel = (opts) => request("/models/active", opts);
+/** Ambil detail prediksi berdasarkan ID (hanya tersedia di port developer). */
 export const getPrediction = (id, opts) => request(`/predictions/${id}`, opts);
+/** Ambil ringkasan statistik dataset dengan filter opsional (merek, tahun, lokasi). */
 export const getDatasetStats = (params = {}, opts) => {
   const qs = new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null)
   ).toString();
   return request(`/stats/dataset${qs ? `?${qs}` : ""}`, opts);
 };
+/** Periksa kompatibilitas pasangan merek dan tipe kendaraan sebelum inferensi. */
 export const checkBrandTypeCompatibility = (brand, brandType, opts) =>
   request(`/brand-types/compatibility?${new URLSearchParams({ brand, brand_type: brandType })}`, opts);
+/** Kirim data kendaraan untuk mendapatkan estimasi harga dan kontribusi SHAP. */
 export const createPrediction = (payload, opts) => request("/predictions", { ...opts, method: "POST", body: payload });
+/** Ambil daftar dataset yang tersimpan di database (portal developer). */
 export const listDatasets = (opts) => request("/datasets", opts);
+/** Ambil detail satu dataset berdasarkan ID (portal developer). */
 export const getDataset = (id, opts) => request(`/datasets/${id}`, opts);
+/** Ambil riwayat job ETL terbaru (portal developer). */
 export const listEtlJobs = (limit = 20, opts) => request(`/etl/jobs?limit=${limit}`, opts);
+/** Ambil daftar seluruh versi model terdaftar (portal developer). */
 export const listModels = (opts) => request("/models", opts);
+/** Ambil ringkasan metrik dan status sistem untuk halaman overview developer. */
 export const getOverview = (opts) => request("/developer/overview", opts);
+/** Bangun URL halaman dokumentasi Swagger UI backend. */
 export function swaggerUrl() {
   const base = (import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
   if (/^https?:\/\//i.test(base)) return base.replace(/\/api\/v1$/, "") + "/docs";
   return "/docs";
 }
+/**
+ * Unggah file CSV dataset ke endpoint ETL dengan mode update atau replace.
+ * Menggunakan batas waktu 3x lipat dari request standar untuk mengakomodasi file besar.
+ */
 export async function uploadDataset(file, mode, opts = {}) {
   const form = new FormData();
   form.append("mode", mode);

@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Suite 3: Integration Testing (REST API, Multipart ETL, & Nginx Isolation)."""
+# Suite 3: Pengujian Integrasi (REST API, Multipart ETL, dan Isolasi Nginx).
 import json
 import urllib.error
 import urllib.request
 from urllib.parse import urlencode
 
 def get_json(url):
+    # Kirim HTTP GET dan kembalikan status code beserta payload JSON.
     req = urllib.request.Request(url)
     with urllib.request.urlopen(req) as resp:
         return resp.status, json.loads(resp.read().decode())
 
 def post_json(url, payload):
+    # Kirim HTTP POST berformat JSON dan kembalikan status code beserta respons JSON.
     body = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req) as resp:
         return resp.status, json.loads(resp.read().decode())
 
 def test_3_1_api_endpoints():
+    # Uji endpoint health, kompatibilitas merek/tipe, prediksi SHAP, detail prediksi, model aktif, overview, dan statistik.
     print("--- [3.1] REST API Endpoints Verification ---")
     s, h = get_json("http://localhost/api/v1/health")
     assert s == 200 and h.get("status") == "ok", f"Healthcheck gagal: {h}"
@@ -64,6 +67,7 @@ def test_3_1_api_endpoints():
     print(" PASS: Public prediction/detail API boundaries, active model, developer overview, and stats")
 
 def test_3_2_multipart_etl_upload():
+    # Uji upload CSV multipart pada endpoint ETL termasuk penolakan mode, header, dan port publik.
     print("--- [3.2] Multipart CSV ETL Upload & Error Handling ---")
     boundary = "----TestBoundaryOtoValueIntegration"
     def upload(filename, content, mode, base_url="http://localhost:8081"):
@@ -112,6 +116,7 @@ def test_3_2_multipart_etl_upload():
     print(" PASS: Upload publik ditolak; upload developer dan validasi ETL berjalan")
 
 def test_3_3_nginx_port_isolation():
+    # Verifikasi isolasi port Nginx: port 80 untuk publik dan port 8081 untuk developer.
     print("--- [3.3] Nginx Dual-Port Security Boundary Isolation ---")
     def fetch_status(url):
         try:

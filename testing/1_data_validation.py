@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Suite 1: Data Validation & ETL Rules Check."""
+# Suite 1: Validasi Data dan Pemeriksaan Aturan ETL.
 import os
 import sys
 import pandas as pd
@@ -10,6 +10,7 @@ DATASET_PATH = REPO_ROOT / "dataset.csv"
 FILTERED_PATH = REPO_ROOT / "data" / "processed" / "used_filtered.csv"
 
 def test_1_1_profiling():
+    # Verifikasi jumlah baris, kolom, kelengkapan data, proporsi listing, dan korelasi KM.
     print("--- [1.1] Dataset Profiling & Basic Stats ---")
     assert DATASET_PATH.exists(), f"dataset.csv tidak ditemukan di {DATASET_PATH}"
     df = pd.read_csv(DATASET_PATH)
@@ -26,6 +27,7 @@ def test_1_1_profiling():
     print(f" PASS: rows={len(df)}, missing=0, Bekas/Used=21553, corr={corr:.4f}")
 
 def test_1_2_quality_checks():
+    # Periksa duplikat, rentang nilai numerik, kategori kosong, dan konsistensi hasil filter.
     print("--- [1.2] Quality Check Independen ---")
     df = pd.read_csv(DATASET_PATH)
     assert df.duplicated().sum() == 0, "Ditemukan baris duplikat penuh"
@@ -44,7 +46,9 @@ def test_1_2_quality_checks():
     print(" PASS: 0 duplikat, 0 harga invalid, 0 kategori kosong, filter Bekas/Used konsisten")
 
 def test_1_3_etl_rules():
+    # Uji 8 aturan validasi ETL (header, tipe, rentang nilai, dan mode) secara lokal atau via container.
     print("--- [1.3] Validasi Aturan ETL ---")
+    # Gunakan backend lokal jika sqlalchemy tersedia, jika tidak fallback ke container backend
     try:
         import sqlalchemy  # noqa: F401
         has_sqlalchemy = True

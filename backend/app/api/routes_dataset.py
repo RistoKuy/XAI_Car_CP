@@ -1,3 +1,5 @@
+# Endpoint unggah, daftar, dan detail dataset.
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ router = APIRouter()
 @router.post("/datasets/upload")
 def upload_dataset(mode: str = Form("append"), file: UploadFile = File(...),
                    db: Session = Depends(get_db)):
+    # Validasi file CSV yang diunggah dan jalankan ingesti ETL streaming.
     s = get_settings()
     try:
         canonical = etl_service.normalize_mode(mode)
@@ -36,6 +39,7 @@ def upload_dataset(mode: str = Form("append"), file: UploadFile = File(...),
 
 @router.get("/datasets")
 def list_datasets(db: Session = Depends(get_db)):
+    # Daftar seluruh dataset terdaftar beserta jumlah listing dan job ETL terbaru.
     out = []
     for ds in db.query(Dataset).order_by(Dataset.created_at.desc()).all():
         jobs = db.query(EtlJob).filter(EtlJob.dataset_id == ds.id).order_by(
@@ -52,6 +56,7 @@ def list_datasets(db: Session = Depends(get_db)):
 
 @router.get("/datasets/{dataset_id}")
 def dataset_detail(dataset_id: uuid_lib.UUID, db: Session = Depends(get_db)):
+    # Kembalikan metadata dan riwayat job ETL terbaru untuk satu dataset.
     ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
     if ds is None:
         raise HTTPException(status_code=404, detail="dataset not found")
@@ -67,6 +72,7 @@ def dataset_detail(dataset_id: uuid_lib.UUID, db: Session = Depends(get_db)):
 
 
 def _count_for(db: Session, dataset_id) -> int:
+    # Kembalikan jumlah total baris listing milik dataset tertentu.
     from sqlalchemy import func
     from app.db.models import Listing
     return db.query(func.count(Listing.id)).filter(Listing.dataset_id == dataset_id).scalar() or 0

@@ -3,7 +3,7 @@ import ctypes.util
 
 
 def release_freed_memory() -> None:
-    """Return freed heap pages to the OS after bursty startup allocations."""
+    # Kembalikan halaman heap yang sudah dibebaskan ke OS setelah alokasi startup.
     try:
         libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6")
         libc.malloc_trim(0)

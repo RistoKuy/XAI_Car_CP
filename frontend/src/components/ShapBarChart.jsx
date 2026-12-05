@@ -1,6 +1,7 @@
 import { formatIDR } from "../utils/formatCurrency.js";
 import { FEATURE_LABELS } from "./ShapWaterfall.jsx";
 
+/** Grafik batang horizontal yang mengurutkan faktor berdasarkan besar kontribusi absolut SHAP. */
 export function ShapBarChart({ explanation }) {
   const max = Math.max(1, ...explanation.features.map((f) => Math.abs(f.shap_value)));
   const sorted = [...explanation.features].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value));

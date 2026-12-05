@@ -1,3 +1,5 @@
+# Endpoint metadata model dan metrik evaluasi.
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ router = APIRouter()
 
 @router.get("/models/active", response_model=ModelActiveResponse)
 def active_model(db: Session = Depends(get_db)):
+    # Kembalikan metadata dan metrik split untuk versi model aktif.
     s = get_settings()
     mv = model_repository.get_active(db, s.MODEL_VERSION)
     if mv is None:
@@ -28,6 +31,7 @@ def active_model(db: Session = Depends(get_db)):
 
 @router.get("/models")
 def list_models(db: Session = Depends(get_db)):
+    # Daftar seluruh versi model terdaftar beserta metrik split-nya.
     from app.db.models import ModelVersion
     out = []
     for mv in db.query(ModelVersion).order_by(ModelVersion.trained_at.desc()).all():

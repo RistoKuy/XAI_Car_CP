@@ -1,5 +1,6 @@
 import { formatIDR } from "../utils/formatCurrency.js";
 
+/** Kartu ringkasan hasil estimasi harga beserta badge versi model dan tombol reset. */
 export function PredictionCard({ data, onReset }) {
   return (
     <section aria-live="polite" aria-label="Hasil estimasi"

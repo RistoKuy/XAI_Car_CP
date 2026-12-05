@@ -1,3 +1,5 @@
+# Query repositori dan helper seeding massal untuk listing mobil.
+
 import csv
 import re
 
@@ -10,10 +12,12 @@ CHUNK = 2000
 
 
 def count(db: Session) -> int:
+    # Kembalikan jumlah total listing tersimpan.
     return db.query(func.count(Listing.id)).scalar() or 0
 
 
 def _base(db: Session, f: dict | None = None):
+    # Bangun query Listing terfilter dari parameter filter opsional.
     q = db.query(Listing)
     if not f:
         return q
@@ -31,6 +35,7 @@ def _base(db: Session, f: dict | None = None):
 
 
 def seed_from_csv(db: Session, dataset_id, path: str) -> int:
+    # Insert massal baris mobil bekas (Bekas/Used) dari file CSV per chunk.
     with open(path, newline="", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r.get("listing__type") in ("Bekas", "Used")]
     batch, total = [], 0
@@ -51,6 +56,7 @@ def seed_from_csv(db: Session, dataset_id, path: str) -> int:
 
 
 def overview(db: Session, f: dict | None = None) -> dict:
+    # Kembalikan statistik agregat jumlah, harga, tahun, kilometer, merek, dan lokasi.
     row = _base(db, f).with_entities(func.count(Listing.id), func.min(Listing.price), func.avg(Listing.price),
                    func.max(Listing.price), func.min(Listing.year), func.avg(Listing.year),
                    func.max(Listing.year), func.avg(Listing.km_1),
@@ -62,26 +68,31 @@ def overview(db: Session, f: dict | None = None) -> dict:
 
 
 def top_brands(db: Session, n: int = 10, f: dict | None = None) -> list[dict]:
+    # Kembalikan n merek teratas berdasarkan jumlah listing beserta rata-rata harga.
     rows = _base(db, f).with_entities(Listing.brand, func.count(Listing.id), func.avg(Listing.price)).group_by(
         Listing.brand).order_by(func.count(Listing.id).desc()).limit(n).all()
     return [{"brand": b, "count": c, "avg_price": float(a)} for b, c, a in rows]
 
 
 def by_column(db: Session, col, f: dict | None = None) -> list[dict]:
+    # Kembalikan jumlah nilai yang dikelompokkan berdasarkan kolom Listing.
     return [{"value": v, "count": c} for v, c in
             _base(db, f).with_entities(col, func.count(Listing.id)).group_by(col).order_by(col).all()]
 
 
 def normalize_name(value: str) -> str:
+    # Lakukan casefold dan rapikan tanda baca/spasi menjadi spasi tunggal untuk pencocokan.
     return " ".join(re.sub(r"[\W_]+", " ", value.casefold()).split())
 
 
 def brands_for_type(db: Session, brand_type: str) -> set[str]:
+    # Kembalikan merek yang dikenal dengan brand_type cocok atau diawali input.
     pairs = {(brand, normalize_name(model)) for brand, model in
              db.query(Listing.brand, Listing.brand_type).distinct().all()}
     name = normalize_name(brand_type)
     if not name:
         return set()
+    # Hapus prefiks merek di awal (dari yang terpanjang) jika pengguna mengetik mis. 'Honda Brio'.
     brands = sorted({normalize_name(brand) for brand, _ in pairs}, key=len, reverse=True)
     for known_brand in brands:
         if name.startswith(f"{known_brand} "):
@@ -91,4 +102,5 @@ def brands_for_type(db: Session, brand_type: str) -> set[str]:
 
 
 def prices(db: Session, f: dict | None = None) -> list[int]:
+    # Kembalikan seluruh harga listing yang sesuai dengan filter opsional.
     return [p for (p,) in _base(db, f).with_entities(Listing.price).all()]

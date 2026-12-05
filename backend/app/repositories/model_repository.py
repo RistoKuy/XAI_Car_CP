@@ -1,3 +1,5 @@
+# Helper repositori untuk registrasi versi model dan seeding metrik.
+
 import json
 
 from sqlalchemy.orm import Session
@@ -7,10 +9,12 @@ from app.db.models import Dataset, ModelMetric, ModelVersion
 
 
 def get_active(db: Session, version: str) -> ModelVersion | None:
+    # Ambil baris ModelVersion aktif yang cocok dengan string versi.
     return db.query(ModelVersion).filter(ModelVersion.version == version, ModelVersion.active.is_(True)).first()
 
 
 def ensure_active_version(db: Session) -> ModelVersion:
+    # Pastikan dataset, versi model aktif, dan metrik terkonfigurasi tersedia di DB.
     s = get_settings()
     ds = db.query(Dataset).filter(Dataset.name == s.DATASET_NAME).first()
     if ds is None:
@@ -36,6 +40,7 @@ def ensure_active_version(db: Session) -> ModelVersion:
                                    rmse=m["rmse"], mape=m["mape"], r2=m["r2"]))
     except OSError:
         pass
+    # Nonaktifkan versi model lain agar hanya versi terkonfigurasi yang aktif.
     db.query(ModelVersion).filter(ModelVersion.version != s.MODEL_VERSION).update({ModelVersion.active: False})
     db.commit()
     db.refresh(mv)

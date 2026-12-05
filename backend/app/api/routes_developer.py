@@ -1,3 +1,5 @@
+# Endpoint ringkasan portal developer.
+
 from fastapi import APIRouter
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -14,6 +16,7 @@ router = APIRouter()
 
 @router.get("/developer/overview")
 def developer_overview(db: Session = Depends(get_db)):
+    # Kembalikan ringkasan backend, database, dataset/model aktif, dan ETL.
     s = get_settings()
     mgr = get_manager()
     ds = db.query(Dataset).filter(Dataset.name == s.DATASET_NAME).first()

@@ -10,6 +10,7 @@ function Card({ title, children }) {
   );
 }
 
+/** Halaman Overview Developer Portal yang merangkum status backend, database, dan model aktif. */
 export function DevOverview() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");

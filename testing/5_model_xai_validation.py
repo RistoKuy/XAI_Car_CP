@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Suite 5: Model & XAI Validation (Artifacts, Reproducibility, & Additivity)."""
+# Suite 5: Validasi Model dan XAI (Artifact, Reproduksibilitas, dan Additivitas).
 import json
 import subprocess
 import sys
@@ -9,6 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT_DIR = REPO_ROOT / "artifacts" / "models" / "xgboost" / "xgb-v1"
 
 def test_5_1_artifact_contract():
+    # Verifikasi kelengkapan 6 file artifact model xgb-v1 serta ambang batas R2 dan MAPE.
     print("--- [5.1] Model Artifact Contract Verification ---")
     required_files = [
         "model.json", "preprocessing.joblib", "feature_schema.json",
@@ -26,6 +27,7 @@ def test_5_1_artifact_contract():
     print(f" PASS: 6 artifact terverifikasi lengkap (R²={test_metrics['r2']:.4f}, MAPE={test_metrics['mape']:.2f}%)")
 
 def test_5_2_reproducibility():
+    # Uji reproduksibilitas training baseline di direktori temp terisolasi dengan seed 42.
     print("--- [5.2] Reproducibility Retraining Check ---")
     cmd = [
         "docker", "exec",
@@ -43,6 +45,7 @@ def test_5_2_reproducibility():
     print(" PASS: Training ulang mandiri berhasil di direktori isolasi temp, R²=0.9364, global SHAP (200,6) OK")
 
 def test_5_3_xai_correctness():
+    # Evaluasi 5 skenario inferensi untuk memastikan additivitas SHAP, pengurutan abs(shap), dan determinisme.
     print("--- [5.3] Evaluasi Kebenaran Native Tree SHAP (5 Skenario) ---")
     code = """
 import time

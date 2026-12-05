@@ -1,3 +1,5 @@
+# Skema respons Pydantic untuk statistik dataset dan kecocokan merek-tipe.
+
 from typing import Optional
 
 from pydantic import BaseModel
@@ -31,11 +33,15 @@ class PriceBucket(BaseModel):
 
 
 class BrandTypeCompatibilityResponse(BaseModel):
+    # Hasil pemeriksaan apakah brand_type dikenal dan cocok dengan merek.
+
     is_known: bool
     matches_brand: bool
 
 
 class DatasetStatsResponse(BaseModel):
+    # Statistik agregat dataset, rincian kelompok, dan histogram harga.
+
     seeded: bool
     filters: dict = {}
     total: int

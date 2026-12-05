@@ -1,3 +1,5 @@
+# Manajer model singleton untuk memuat artefak XGBoost/preprocessor dan menjalankan inferensi.
+
 import json
 
 import joblib
@@ -10,10 +12,13 @@ FEATURES = ["year", "km_1", "brand", "machine_type", "location", "brand_type"]
 
 
 class ModelManager:
+    # Menyimpan booster XGBoost, preprocessor kategorikal, dan metrik di memori.
+
     def __init__(self) -> None:
         self.loaded = False
 
     def load(self) -> None:
+        # Muat preprocessor, model XGBoost, dan metrik evaluasi dari MODEL_DIR.
         s = get_settings()
         self.version = s.MODEL_VERSION
         self.pre = joblib.load(f"{s.MODEL_DIR}/preprocessing.joblib")
@@ -24,14 +29,17 @@ class ModelManager:
         self.loaded = True
 
     def transform(self, row: dict):
+        # Transformasikan satu dict input menjadi DataFrame terpraproses.
         df = pd.DataFrame([{c: row[c] for c in FEATURES}])
         return self.pre.transform(df)
 
     def predict_row(self, row: dict) -> tuple[float, float, list[dict]]:
+        # Prediksi harga dan hitung kontribusi SHAP native XGBoost secara terurut.
         Xt = self.transform(row)
         dm = xgb.DMatrix(Xt, feature_names=self.out_names, enable_categorical=True)
         price = float(self.booster.predict(dm)[0])
         contrib = self.booster.predict(dm, pred_contribs=True)[0]
+        # Elemen terakhir pred_contribs adalah base value; elemen sebelumnya adalah nilai SHAP per fitur.
         base, vals = float(contrib[-1]), contrib[:-1]
         grouped: dict[str, float] = {}
         by_len = sorted(FEATURES, key=len, reverse=True)
@@ -48,4 +56,5 @@ _manager = ModelManager()
 
 
 def get_manager() -> ModelManager:
+    # Kembalikan singleton ModelManager untuk seluruh proses.
     return _manager

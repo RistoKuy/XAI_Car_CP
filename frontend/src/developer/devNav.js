@@ -1,3 +1,4 @@
+/** Daftar item navigasi utama untuk Developer Portal. */
 export const DEV_NAV = [
   { href: "#/developer", key: "overview", label: "Overview" },
   { href: "#/developer/datasets", key: "datasets", label: "Datasets" },
@@ -7,6 +8,7 @@ export const DEV_NAV = [
   { href: "#/developer/api", key: "api", label: "API Explorer" },
 ];
 
+/** Mengambil key section aktif dari hash URL Developer Portal; default ke "overview". */
 export function devRoute() {
   const h = window.location.hash || "#/developer";
   const rest = h.replace(/^#\/developer\/?/, "").split("?")[0];

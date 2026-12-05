@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listEtlJobs } from "../../services/api.js";
 
+/** Halaman riwayat ETL Developer Portal yang menampilkan status, mode, dan jumlah baris tiap job. */
 export function DevEtl() {
   const [jobs, setJobs] = useState([]);
   const [error, setError] = useState("");

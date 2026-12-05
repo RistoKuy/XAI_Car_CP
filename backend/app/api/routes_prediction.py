@@ -1,3 +1,5 @@
+# Endpoint prediksi harga dan detail prediksi tersimpan.
+
 import asyncio
 import uuid
 
@@ -16,6 +18,7 @@ router = APIRouter()
 
 @router.post("/predictions", response_model=PredictionResponse)
 async def create_prediction(payload: PredictionRequest):
+    # Jalankan prediksi harga dan penjelasan SHAP dengan batas timeout di worker thread.
     timeout = get_settings().INFERENCE_TIMEOUT_S
 
     def work():
@@ -30,6 +33,7 @@ async def create_prediction(payload: PredictionRequest):
 
 @router.get("/predictions/{prediction_id}", response_model=PredictionDetailResponse)
 def get_prediction(prediction_id: uuid.UUID, db: Session = Depends(get_db)):
+    # Ambil prediksi tersimpan beserta penjelasan SHAP berdasarkan ID.
     row = prediction_repository.get(db, prediction_id)
     if row is None:
         raise HTTPException(status_code=404, detail="prediction not found")

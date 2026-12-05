@@ -15,6 +15,7 @@ const ENDPOINTS = [
   ["GET", "/api/v1/brand-types/compatibility", "Validasi pasangan merek dan tipe"],
 ];
 
+/** Halaman API Explorer Developer Portal yang menampilkan daftar endpoint dan tautan ke Swagger UI. */
 export function DevApi() {
   const docs = swaggerUrl();
   return (

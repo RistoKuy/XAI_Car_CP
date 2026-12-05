@@ -5,6 +5,7 @@ import { Reveal } from "../components/Reveal.jsx";
 import { useWindowSize } from "../hooks/useWindowSize.js";
 import { formatIDR, formatNumber, formatShortIDR } from "../utils/formatCurrency.js";
 
+/** Tooltip mengambang untuk menampilkan rincian angka saat hover atau fokus keyboard pada chart. */
 function Tip({ children }) {
   return (
     <span aria-hidden="true"
@@ -14,6 +15,7 @@ function Tip({ children }) {
   );
 }
 
+/** Modal dialog detail chart yang dapat ditutup dengan klik backdrop, tombol tutup, atau tombol Escape. */
 function DetailWindow({ detail, onClose }) {
   useEffect(() => {
     if (!detail) return undefined;

@@ -13,9 +13,11 @@ const LABELS = {
 };
 
 const empty = { brand: "", brand_type: "", machine_type: "", location: "", year: "", km_1: "", km_2: "" };
+/** Daftar prefiks merek yang dinormalisasi dan diurutkan dari terpanjang untuk pembersihan input tipe. */
 const brandPrefixes = options.brand.map((brand) => brand.match(/[\p{L}\p{N}]+/gu).map((word) => word.toLowerCase()))
   .sort((a, b) => b.join(" ").length - a.join(" ").length);
 
+/** Menghapus prefiks nama merek di awal input tipe kendaraan (misal "Toyota Avanza" -> "Avanza"). */
 function removeBrandPrefix(value) {
   const words = [...value.matchAll(/[\p{L}\p{N}]+/gu)];
   const prefix = brandPrefixes.find((brand) => brand.every((word, index) => words[index]?.[0].toLowerCase() === word));
@@ -24,6 +26,7 @@ function removeBrandPrefix(value) {
   return value.slice(end).replace(/^[\W_]+/u, "").trim();
 }
 
+/** Validasi sinkron seluruh field formulir kendaraan sebelum pengecekan kompatibilitas ke backend. */
 function validate(v) {
   const errors = {};
   for (const k of ["brand", "brand_type", "machine_type", "location"]) {
@@ -54,6 +57,10 @@ function Field({ id, label, error, children, hint }) {
   );
 }
 
+/**
+ * Formulir input spesifikasi kendaraan dengan validasi lokal, pembersihan prefiks merek,
+ * dan pengecekan kompatibilitas merek-tipe ke API sebelum memicu prediksi.
+ */
 export function VehicleForm({ onSubmit, loading }) {
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});

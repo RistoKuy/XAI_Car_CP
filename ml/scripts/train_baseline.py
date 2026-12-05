@@ -1,10 +1,11 @@
-"""Baseline XGBoost CP: filter Bekas/Used, pipeline reproducible, artifact per versi."""
+# Latih model baseline XGBoost untuk prediksi harga mobil bekas dan simpan artifact per versi.
 import json
 import os
 import sys
 
 from pathlib import Path
 
+# Tambahkan direktori backend ke sys.path agar modul CategoricalPreprocessor dapat diimpor.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 import joblib
@@ -25,14 +26,17 @@ NUM = ["year", "km_1"]
 CATEGORICAL = ["brand", "machine_type", "location", "brand_type"]
 FEATURES = NUM + CATEGORICAL
 
+# Muat dataset, saring listing Bekas/Used, normalkan nama kolom km_1, dan buang baris kosong.
 df = pd.read_csv(DATASET_PATH)
 df = df[df["listing__type"].isin(["Bekas", "Used"])].copy()
 df = df.rename(columns={"KM_1": "km_1"})
 df = df[FEATURES + ["price"]].dropna()
 print(f"train rows={len(df)} features={FEATURES}")
 
+# Bagi data menjadi train (80%) dan test (20%) secara deterministik menggunakan SEED.
 X_train, X_test, y_train, y_test = train_test_split(df[FEATURES], df["price"], test_size=0.2, random_state=SEED)
 
+# Bangun pipeline preprocessing kategorikal native + regressor XGBoost lalu latih pada data train.
 pre = CategoricalPreprocessor(FEATURES, CATEGORICAL)
 model = XGBRegressor(n_estimators=300, max_depth=6, learning_rate=0.05,
                      subsample=0.8, colsample_bytree=0.8, random_state=SEED,
@@ -40,6 +44,7 @@ model = XGBRegressor(n_estimators=300, max_depth=6, learning_rate=0.05,
 pipe = Pipeline([("pre", pre), ("model", model)])
 pipe.fit(X_train, y_train)
 
+# Evaluasi performa model pada data test menggunakan MAE, RMSE, MAPE, dan R2.
 pred = pipe.predict(X_test)
 mae = float(mean_absolute_error(y_test, pred))
 rmse = float(mean_squared_error(y_test, pred) ** 0.5)
@@ -47,6 +52,7 @@ mape = float((abs(y_test - pred) / y_test).mean() * 100)
 r2 = float(r2_score(y_test, pred))
 print(f"MAE={mae:,.0f} RMSE={rmse:,.0f} MAPE={mape:.2f}% R2={r2:.4f}")
 
+# Simpan seluruh artifact model, preprocessor, skema fitur, metrik, dan konfigurasi per versi.
 out = f"{ARTIFACT_ROOT}/{MODEL_VERSION}"
 os.makedirs(out, exist_ok=True)
 pipe.named_steps["model"].get_booster().save_model(f"{out}/model.json")
@@ -64,6 +70,7 @@ json.dump({"explainer": "TreeExplainer", "background_n": 100, "note": "SHAP run 
           open(f"{out}/shap_config.json", "w"), indent=2)
 print(f"saved {out}/")
 
+# Verifikasi cepat kompatibilitas TreeExplainer SHAP pada sampel data test.
 try:
     import shap
     Xt = pipe.named_steps["pre"].transform(X_test.iloc[:200])

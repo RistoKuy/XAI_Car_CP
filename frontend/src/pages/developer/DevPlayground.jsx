@@ -5,6 +5,7 @@ import { ShapWaterfall } from "../../components/ShapWaterfall.jsx";
 import { ShapBarChart } from "../../components/ShapBarChart.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../../components/LoadingState.jsx";
 
+/** Halaman Playground Developer Portal untuk menguji endpoint prediksi dan SHAP secara langsung. */
 export function DevPlayground() {
   const { status, data, error, predict, reset } = usePrediction();
 

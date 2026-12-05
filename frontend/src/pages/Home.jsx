@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { getActiveModel } from "../services/api.js";
 import { formatNumber } from "../utils/formatCurrency.js";
 
+/**
+ * Halaman Beranda User Portal.
+ * Menampilkan ringkasan aplikasi, kartu performa model aktif dari API, dan alur kerja singkat.
+ */
 export function Home() {
   const [model, setModel] = useState(null);
   const [error, setError] = useState(null);

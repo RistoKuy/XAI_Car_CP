@@ -1,3 +1,5 @@
+# Layanan statistik dataset, kecocokan merek-tipe, dan seeding CSV saat startup.
+
 from sqlalchemy.orm import Session
 
 from app.core.logging import logger
@@ -6,12 +8,14 @@ from app.repositories import listing_repository
 
 
 def brand_type_compatibility(db: Session, brand: str, brand_type: str) -> dict:
+    # Periksa apakah brand_type ada di listing dan cocok dengan merek yang dipilih.
     brands = listing_repository.brands_for_type(db, brand_type)
     normalized_brand = listing_repository.normalize_name(brand)
     return {"is_known": bool(brands), "matches_brand": normalized_brand in {listing_repository.normalize_name(item) for item in brands}}
 
 
 def dataset_stats(db: Session, bins: int = 12, f: dict | None = None) -> dict:
+    # Hitung ringkasan dataset terfilter, rincian kelompok, dan histogram harga.
     seeded = listing_repository.count(db) > 0
     ov = listing_repository.overview(db, f)
     total = ov["total"]
@@ -40,6 +44,7 @@ def dataset_stats(db: Session, bins: int = 12, f: dict | None = None) -> dict:
 
 
 def seed_if_empty(db: Session, dataset_id, path: str, enabled: bool, fallback: str | None = None) -> int:
+    # Isi listing dari CSV saat startup jika diaktifkan dan tabel listings masih kosong.
     if not enabled or listing_repository.count(db) > 0:
         return 0
     for candidate in ([path] + ([fallback] if fallback and fallback != path else [])):

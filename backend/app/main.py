@@ -1,3 +1,5 @@
+# Entrypoint aplikasi FastAPI, inisialisasi lifespan, dan registrasi router.
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -20,6 +22,7 @@ from app.services.stats_service import seed_if_empty
 
 
 def _ensure_etl_columns() -> None:
+    # Tambahkan kolom metadata ETL pada tabel datasets yang sudah ada.
     from sqlalchemy import text
     stmts = [
         "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT 'READY'",
@@ -37,6 +40,7 @@ def _ensure_etl_columns() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Muat artefak ML, inisialisasi skema/seed DB, dan pangkas heap startup.
     get_manager().load()
     Base.metadata.create_all(bind=engine)
     _ensure_etl_columns()
@@ -52,6 +56,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    # Bangun dan konfigurasi aplikasi FastAPI dengan CORS dan router v1.
     app = FastAPI(title="CarPrice XAI")
     app.router.lifespan_context = lifespan
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_list,

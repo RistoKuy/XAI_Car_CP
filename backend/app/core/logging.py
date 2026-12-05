@@ -1,3 +1,5 @@
+# Konfigurasi logger terpusat aplikasi.
+
 import logging
 import os
 

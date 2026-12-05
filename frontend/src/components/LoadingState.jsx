@@ -1,3 +1,4 @@
+/** Placeholder skeleton saat permintaan prediksi atau data sedang diproses. */
 export function LoadingState({ what = "hasil estimasi" }) {
   return (
     <div role="status" aria-label={`Memuat ${what}`}
@@ -12,6 +13,7 @@ export function LoadingState({ what = "hasil estimasi" }) {
   );
 }
 
+/** Tampilan pesan kesalahan dengan tombol aksi ulang untuk pengguna. */
 export function ErrorState({ message, onRetry }) {
   return (
     <div role="alert" className="rounded-[10px] border-[1.5px] border-solid border-rust p-6 text-muted">
@@ -22,6 +24,7 @@ export function ErrorState({ message, onRetry }) {
   );
 }
 
+/** Tampilan awal sebelum pengguna mengirimkan formulir estimasi harga. */
 export function EmptyState() {
   return (
     <div className="rounded-[10px] border-[1.5px] border-dashed border-line p-6 text-muted">
