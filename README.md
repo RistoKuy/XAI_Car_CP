@@ -516,7 +516,7 @@ testing/                   # 5 skrip pengujian flat (run_all.py + 1..5, tanpa su
   1_data_validation.py     # Suite 1
   2_unit_testing.py        # Suite 2
   3_integration_testing.py # Suite 3
-  4_functional_testing.py  # Suite 4 + Playwright Chromium E2E
+  4_functional_testing.py  # Suite 4 + Playwright E2E kedua portal
   5_model_xai_validation.py # Suite 5
 requirements-test.txt      # dependensi Python untuk pengujian
 ml/scripts/                # profile_dataset, train_baseline, seed_db
@@ -560,11 +560,14 @@ testing/
 - Memverifikasi isolasi Nginx: port 80 memblokir halaman/aset developer dan API administratif (HTTP 404); port 8081 loopback menyediakan API developer serta Swagger UI dan memblokir index publik (HTTP 404).
 
 ### Suite 4: Functional Testing (`testing/4_functional_testing.py`)
-- Memverifikasi proses build produksi Vite multi-page (`npm run build`) yang menghasilkan dua bundle terpisah: `index.html` (User Portal) dan `developer.html` (Developer Portal).
-- Memastikan tidak ada bundle chunk developer yang bocor ke dalam bundle publik.
-- Mengaudit seluruh source code frontend (`frontend/src/`) untuk menjamin 0 karakter emoji dan ketiadaan endpoint hardcoded.
-- Menguji form di Chromium Playwright melalui `E2E_BASE_URL`: Geely + Avanza dan Datsun + Honda City diblokir tanpa request prediksi; prefiks Honda di kolom tipe dibuang; tipe asing menghasilkan estimasi; tidak ada error JavaScript.
-- Memvalidasi form sebelum prediksi serta matriks use-case fungsional sistem (UC1 s.d. UC7).
+- Memverifikasi proses build produksi Vite multi-page (`npm run build`) yang menghasilkan dua bundle terpisah: `index.html` (User Portal) dan `developer.html` (Developer Portal), termasuk meta `noindex` dan ketiadaan chunk developer pada entry publik.
+- Mengaudit seluruh source code frontend (`frontend/src/`) untuk menjamin 0 karakter emoji dan ketiadaan URL host lokal yang hardcoded.
+- Memetakan UC1 s.d. UC7 ke route, halaman, dan enam modul Developer Portal yang benar-benar dirender.
+- Menjalankan Chromium Playwright pada User Portal (`E2E_BASE_URL`): beranda dan model card, tema terang/gelap, validasi enam field wajib, batas tahun dan kilometer, fallback `km_2`, prediksi sukses dengan enam kontribusi SHAP, reset hasil, mismatch Geely + Avanza serta Datsun + Honda City tanpa POST, pembersihan prefiks merek, tipe asing yang tetap diprediksi, dan error state saat backend tidak dapat dihubungi.
+- Menjalankan Playwright pada Dashboard Data: delapan metrik ringkasan, histogram 12 bucket, perbandingan transmisi, sepuluh irisan tahun, lokasi, dan merek, serta interaksi desktop tanpa dialog.
+- Menjalankan Playwright pada Developer Portal (`E2E_DEV_BASE_URL`, default diturunkan dari `E2E_BASE_URL` ke port `DEVELOPER_PORT`): overview, registry model, riwayat ETL, penolakan upload tanpa file dan CSV tanpa listing Bekas/Used, playground prediksi + SHAP, dan Swagger UI.
+- Memeriksa shell responsif 390px dan 768px, tanpa overflow horizontal, hamburger + dialog Escape, target sentuh minimal 44px, serta pengiriman form dengan keyboard.
+- Mengaudit struktur aksesibilitas dan rasio kontras WCAG AA pada tema terang dan gelap. Audit ini menemukan teks putih pada aksen biru muda di tema gelap; token `--on-accent` memperbaiki tombol utama, penanda beranda, label pie, dan tooltip tahun.
 
 ### Suite 5: Model & XAI Validation (`testing/5_model_xai_validation.py`)
 - Memverifikasi integritas kontrak 6 file artifact pada `artifacts/models/xgboost/xgb-v1/`.
@@ -579,7 +582,7 @@ Pre-task: `git log -n 10 --oneline`, `git status --short`, `git diff --check`; b
 - **Suite 1 — Data Validation**: `python ml/scripts/profile_dataset.py` harus menghasilkan `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553` (`Baru=1126` dibuang), korelasi `KM_1-KM_2 ~0.999` (pakai `km_1`), `brand~51, brand_type~2002, location~22`, `year 1975-2025`. Quality check independen: duplikat=0, `price<=0`=0, year/km di luar batas=0, kolom teks mentah tidak jadi fitur. Aturan ETL (`etl_service.py:11-55`): tolak header hilang, `listing__type=Baru`, year/km/price invalid, kategori kosong, mode selain update/replace.
 - **Suite 2: Unit Testing**: `cd backend && python -m pytest tests -q` (SQLite isolasi via `conftest.py`). Cakupan: `CategoricalPreprocessor` (kategori asing -> `pd.NA`), `ModelManager.predict_row` (6 fitur, sort `abs(shap)`), `PredictionService` (fallback `km_1 ?? km_2`, `price=max(0,round)`, log best-effort), skema Pydantic (`year`/`km` invalid -> 422, `km_1=km_2=None` -> 422, `extra=forbid`), `normalize_mode`/`_parse_row`, repository roundtrip, kecocokan merek/tipe untuk model dikenal dan asing, `formatCurrency.js`. Verifikasi statis `compileall` + `git diff --check` bersih.
 - **Suite 3: Integration Testing**: payload kanonis `{"brand":"Honda","brand_type":"City 1.5 E Sedan","machine_type":"Automatic","location":"DKI Jakarta","year":2021,"km_1":45000,"km_2":45000}`. `GET /health` -> 200 (`xgb-v1`) / 503 bila model belum load; `/brand-types/compatibility` memeriksa pasangan yang tercatat di port publik; `POST /predictions` -> 200 (6 fitur, `currency=IDR`); detail `/predictions/{id}` -> 404 di port 80 dan roundtrip 200 di port 8081; `/datasets`, `/etl/jobs`, `/developer/overview`, dan `/models` hanya tersedia di port 8081; `/models/active` dan `/stats/dataset` tetap publik. Upload dataset publik -> 404; ETL `update` via port 8081 -> `append valid_rows=2`, `replace` -> `replaced=true`; header/mode/tipe salah dan semua-`Baru` -> 400; kategori asing -> 200, tipe/numerik salah -> 422. Docker E2E: `compose config/up/ps`, curl health/predict/overview, postgres privat, artifact read-only, `model_version` tertelusur ke baris `predictions`.
-- **Suite 4: Functional Testing**: `npm run build` dua entry terisolasi (`developer-*.js` tidak bocor ke bundle publik), audit 0 emoji + tanpa hardcode di `frontend/src/`, matriks UC1-UC7, dan browser E2E Playwright pada `E2E_BASE_URL`. Browser membuktikan Geely + Avanza serta Datsun + Honda City tidak mengirim prediksi, prefiks merek dibuang dari input tipe, tipe asing menghasilkan estimasi, dan tidak ada error JavaScript.
+- **Suite 4: Functional Testing**: `npm run build` dua entry terisolasi (`developer-*.js` tidak bocor ke bundle publik), audit 0 emoji + tanpa hardcode di `frontend/src/`, dan pemetaan UC1-UC7 ke route serta modul. Playwright menjalankan User Portal dan Developer Portal: validasi form, fallback `km_2`, prediksi + enam fitur SHAP, reset, mismatch tanpa POST, prefiks merek, tipe asing, error jaringan, dashboard data, overview/model/ETL/upload invalid/playground/Swagger, shell 390px dan 768px, keyboard-only, target sentuh, struktur aksesibilitas, serta kontras WCAG AA terang dan gelap.
 - **Suite 5 — Model & XAI Validation**: kontrak 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`. Retrain uji seed 42 ke dir temp: gate `R2>=0.93, MAPE<=9%`, toleransi ±10%. XAI via `predict_row` pada 5 skenario (tipikal, km ekstrem, tahun 1975, kategori asing, fallback km): 6 fitur, `base>0`, `price>=0`, additivitas `|base+sum(shap)-price|<=Rp1.000`, deterministik, latensi < `INFERENCE_TIMEOUT_S`. SHAP global opsional (`TreeExplainer` 200 baris -> shape `(200,6)`; skip di Python 3.13 = skipped bukan fail).
 
 ### Cara menjalankan
@@ -597,10 +600,12 @@ docker compose down --volumes --remove-orphans
 docker compose up -d --build --wait
 
 $env:E2E_BASE_URL = "http://localhost"
+# Opsional; default diturunkan dari E2E_BASE_URL + DEVELOPER_PORT (8081).
+$env:E2E_DEV_BASE_URL = "http://localhost:8081"
 .venv\Scripts\python.exe testing\run_all.py
 ```
 
-Suite 4 membutuhkan stack Docker yang aktif dan `E2E_BASE_URL` yang menunjuk ke User Portal. Tanpa Docker, jalankan tes statis secara terpisah atau lewati Suite 4. Semua suite Python dijalankan oleh interpreter `.venv` melalui runner.
+Suite 4 membutuhkan stack Docker yang aktif, `E2E_BASE_URL` yang menunjuk ke User Portal, dan Developer Portal pada `E2E_DEV_BASE_URL` atau port `DEVELOPER_PORT`. Tanpa Docker, jalankan tes statis secara terpisah atau lewati Suite 4. Semua suite Python dijalankan oleh interpreter `.venv` melalui runner.
 
 ### Hasil eksekusi resmi (13 Okt 2026, commit `e96a380`) — verdict GO
 
@@ -615,6 +620,31 @@ Suite 4 membutuhkan stack Docker yang aktif dan `E2E_BASE_URL` yang menunjuk ke 
 | TOTAL | PASS | 0 FAIL, 0 SKIPPED |
 
 Matriks XAI (`base=313.736.320` semua kasus): Tipikal Honda 2021 Rp215.566.928 residu Rp70,25 (14.52 ms); KM ekstrem Avanza 2015 Rp158.925.200 residu Rp116,00 (5.58 ms); Tahun tua Corolla 1975 Rp85.211.360 residu Rp5,50 (6.69 ms); Kategori asing Rp688.307.712 residu Rp33,00 (8.26 ms); Fallback KM Xenia 2018 Rp125.330.320 residu Rp52,50 (5.29 ms). Residu berasal dari presisi float32, di bawah toleransi Rp1.000. `xgb-v1` tidak tertimpa (retrain di dir temp), `git diff --check` bersih, tanpa commit otomatis.
+
+### Hasil eksekusi 5 Des 2026: Suite 4 frontend diperluas
+
+Lingkungan: stack Docker Compose aktif (`frontend`, `backend`, `nginx`, `postgres`), model aktif `xgb-v1`, dan 21.557 listing di database. Image frontend dibangun ulang dengan token `--on-accent`, lalu nginx di-restart agar resolusi upstream mengikuti kontainer baru.
+
+```powershell
+$env:E2E_BASE_URL = "http://localhost"
+$env:E2E_DEV_BASE_URL = "http://localhost:8081"
+.venv\Scripts\python.exe testing\4_functional_testing.py
+```
+
+| Tahap | Status | Bukti kunci |
+|---|:---:|---|
+| 4.1 Vite build | PASS | `index.html` dan `developer.html` terpisah, chunk developer tidak bocor, meta `noindex` ada |
+| 4.2 Emoji audit | PASS | 0 karakter emoji di `frontend/src/` |
+| 4.3 Hardcoding audit | PASS | 0 URL host lokal di `frontend/src/` |
+| 4.4 Precheck merek/tipe | PASS | Validasi berjalan sebelum `onSubmit(payload)` |
+| 4.5 UC1-UC7 | PASS | Route user, halaman, dan enam modul developer terpasang |
+| 4.6 User Portal E2E | PASS | Beranda, tema, validasi enam field, batas tahun/km, fallback `km_2`, prediksi + 6 SHAP, reset, mismatch tanpa POST, prefiks merek, tipe asing, error jaringan |
+| 4.7 Dashboard E2E | PASS | 8 metrik, histogram 12 bucket, transmisi, 10 irisan tahun, lokasi, 10 merek |
+| 4.8 Developer Portal E2E | PASS | Overview, model, ETL, upload tanpa file dan CSV `Baru` (400), playground + SHAP, Swagger UI |
+| 4.9 Responsif dan a11y | PASS | Shell 390px/768px tanpa overflow, dialog Escape, target sentuh >=44px, form via keyboard, struktur WCAG, kontras AA terang dan gelap |
+| TOTAL | PASS | 0 FAIL, 0 SKIPPED |
+
+Integritas data: jumlah listing tetap 21.557 sebelum dan sesudah Suite 4. Upload CSV invalid dijalankan pada mode Update, backend mengembalikan 400 dan melakukan rollback, sehingga jumlah ETL job tidak berubah (2 job). Token `--on-accent` berasal dari temuan audit 4.9 pada tema gelap.
 
 ### Kriteria penerimaan
 

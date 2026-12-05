@@ -22,6 +22,7 @@
   --accent-soft: #dce6ff;
   --positive: #0c765f;
   --negative: #b3402a;
+  --on-accent: #ffffff;
   --shadow: 0 18px 45px rgba(22, 33, 43, 0.08);
 }
 
@@ -36,6 +37,7 @@
   --accent-soft: #263b70;
   --positive: #6bd0b5;
   --negative: #ff9d84;
+  --on-accent: #11171c;
   --shadow: 0 18px 45px rgba(0, 0, 0, 0.24);
 }
 
@@ -148,7 +150,7 @@ body {
 .desktop-content { animation: page-drop 560ms cubic-bezier(.2,.8,.2,1) both; }
 .home-intro, .data-hero { animation: page-drop 620ms cubic-bezier(.2,.8,.2,1) both; }
 .home-kicker { align-items: center; color: var(--ink-soft); display: flex; font-size: 0.82rem; font-weight: 700; gap: 0.65rem; }
-.home-kicker-mark { align-items: center; background: var(--accent-strong); color: #fff; display: inline-flex; font-size: 0.72rem; height: 2rem; justify-content: center; letter-spacing: 0; width: 2rem; }
+.home-kicker-mark { align-items: center; background: var(--accent-strong); color: var(--on-accent); display: inline-flex; font-size: 0.72rem; height: 2rem; justify-content: center; letter-spacing: 0; width: 2rem; }
 .data-hero { border-left: 4px solid var(--accent-strong); padding-left: 1rem; }
 .data-metrics > div { animation: metric-rise 520ms cubic-bezier(.2,.8,.2,1) both; }
 .data-metrics > div:nth-child(2) { animation-delay: 60ms; }
@@ -176,7 +178,7 @@ body {
 
 .btn-primary {
   background-color: var(--accent-strong) !important;
-  color: #fff !important;
+  color: var(--on-accent) !important;
   transition: transform 160ms ease, filter 160ms ease;
 }
 
@@ -220,11 +222,11 @@ body {
 .data-year-stack > .data-card:first-child .year-pie { max-width: 15rem; }
 .year-pie-slice { cursor: pointer; transition: fill-opacity 160ms ease; }
 .year-pie-slice:hover, .year-pie-slice:focus-visible { fill-opacity: 1 !important; }
-.year-pie-label { fill: #fff; font-size: 0.72rem; font-weight: 700; pointer-events: none; }
+.year-pie-label { fill: var(--on-accent); font-size: 0.72rem; font-weight: 700; pointer-events: none; }
 .year-pie-tip {
   background: var(--ink-strong);
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--page);
   font-size: 0.72rem;
   line-height: 1.35;
   max-width: 12rem;
