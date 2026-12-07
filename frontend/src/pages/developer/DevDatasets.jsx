@@ -15,13 +15,18 @@ export function DevDatasets() {
   const [result, setResult] = useState(null);
   const [datasets, setDatasets] = useState([]);
   const [listError, setListError] = useState("");
+  const [listLoading, setListLoading] = useState(true);
 
   const refresh = async () => {
+    setListLoading(true);
     try {
       const data = await listDatasets();
       setDatasets(data.datasets ?? []);
+      setListError("");
     } catch (e) {
       setListError(e.message);
+    } finally {
+      setListLoading(false);
     }
   };
 
@@ -68,12 +73,12 @@ export function DevDatasets() {
         />
         {file && (
           <p className="mt-1 text-xs text-slate-400">
-            {file.name} — {(file.size / 1024 / 1024).toFixed(2)} MB
+            {file.name} | {(file.size / 1024 / 1024).toFixed(2)} MB
           </p>
         )}
 
         <fieldset className="mt-4">
-          <legend className="font-bold">Mode ETL — pilih satu</legend>
+          <legend className="font-bold">Mode ETL: pilih satu</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mode ETL">
             {MODES.map((m) => (
               <label
@@ -107,7 +112,7 @@ export function DevDatasets() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 min-h-[44px] rounded-lg bg-amber-400 px-5 py-2 font-bold text-slate-950 disabled:opacity-50"
+          className="mt-4 min-h-[44px] rounded-lg bg-amber-400 px-5 py-2 font-bold text-slate-950 hover:bg-amber-300 active:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? "Memproses ETL…" : "Upload dan jalankan ETL"}
         </button>
@@ -125,21 +130,34 @@ export function DevDatasets() {
             <div><dt className="text-slate-400">Ditolak</dt><dd className="font-bold">{result.rejected_rows}</dd></div>
             <div><dt className="text-slate-400">Total di DB</dt><dd className="font-bold">{result.dataset_total}</dd></div>
             <div><dt className="text-slate-400">Status</dt><dd className="font-bold">{result.status}</dd></div>
+            <div><dt className="text-slate-400">Versi training</dt><dd className="font-bold">{result.model_version}</dd></div>
+            <div><dt className="text-slate-400">Status training</dt><dd className="font-bold">{result.training_status}</dd></div>
           </dl>
         )}
       </form>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900 p-4" aria-label="Daftar dataset">
         <h2 className="font-bold">Dataset di database</h2>
+        <button type="button" onClick={refresh} disabled={listLoading}
+          className="mt-2 min-h-[44px] rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800 active:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+          {listLoading ? "Memuat status..." : "Refresh status"}
+        </button>
+        {listLoading && <p role="status" className="mt-2 text-sm text-slate-400">Memuat daftar dataset dan training.</p>}
         {listError && <p role="alert" className="mt-2 text-sm text-red-400">{listError}</p>}
-        {!listError && datasets.length === 0 && (
+        {!listLoading && !listError && datasets.length === 0 && (
           <p className="mt-2 text-sm text-slate-400">Belum ada dataset tercatat.</p>
         )}
         <ul className="mt-3 grid gap-2">
           {datasets.map((d) => (
             <li key={d.dataset_id} className="rounded-lg border border-slate-700 px-3 py-2 text-sm">
               <p className="font-bold">{d.name} <span className="font-normal text-slate-400">({d.version}, {d.status})</span></p>
-              <p className="text-slate-400">Total listing: {d.total_listings} — valid: {d.valid_rows}, ditolak: {d.rejected_rows}</p>
+              <p className="text-slate-400">Total listing: {d.total_listings} | valid: {d.valid_rows}, ditolak: {d.rejected_rows}</p>
+              {d.recent_jobs?.map((job) => (
+                <p key={job.etl_job_id} className="mt-1 text-slate-300">
+                  {job.filename}: ETL {job.status}, training {job.training_status} ({job.model_version})
+                  {job.training_error && <span className="block text-red-400">{job.training_error}</span>}
+                </p>
+              ))}
             </li>
           ))}
         </ul>

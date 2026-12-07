@@ -63,6 +63,11 @@ export const getDataset = (id, opts) => request(`/datasets/${id}`, opts);
 export const listEtlJobs = (limit = 20, opts) => request(`/etl/jobs?limit=${limit}`, opts);
 /** Ambil daftar seluruh versi model terdaftar (portal developer). */
 export const listModels = (opts) => request("/models", opts);
+/** Ambil status seluruh job training (portal developer). */
+export const listTrainingJobs = (limit = 20, opts) => request(`/training/jobs?limit=${limit}`, opts);
+/** Aktifkan kembali baseline atau antrekan pembangunannya bila artefaknya tidak valid. */
+export const rollbackToBaseline = (reason, opts) =>
+  request("/models/rollback", { ...opts, method: "POST", body: { reason } });
 /** Ambil ringkasan metrik dan status sistem untuk halaman overview developer. */
 export const getOverview = (opts) => request("/developer/overview", opts);
 /** Bangun URL halaman dokumentasi Swagger UI backend. */

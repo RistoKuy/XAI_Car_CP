@@ -30,6 +30,10 @@ def test_4_1_vite_build():
     print("--- [4.1] Vite Production Build & Dual-Entry Isolation ---")
     cmd = ["npm", "run", "build"]
     res = subprocess.run(cmd, cwd=FRONTEND_DIR, capture_output=True, text=True, shell=True)
+    if res.stdout:
+        print(res.stdout.strip())
+    if res.stderr:
+        print(res.stderr.strip(), file=sys.stderr)
     assert res.returncode == 0, f"Vite build gagal:\n{res.stderr}"
 
     dist = FRONTEND_DIR / "dist"
@@ -511,7 +515,7 @@ def test_4_8_developer_portal_e2e():
 
         page.get_by_role("link", name="API Explorer", exact=True).click()
         expect(page.get_by_role("heading", level=1)).to_contain_text("API Explorer")
-        assert page.locator("tbody tr").count() == 12, "API Explorer harus memuat 12 endpoint"
+        assert page.locator("tbody tr").count() == 14, "API Explorer harus memuat 14 endpoint"
         swagger_link = page.get_by_role("link", name="Buka Swagger UI")
         assert swagger_link.get_attribute("href").endswith("/docs")
         with page.expect_popup() as popup_info:
@@ -640,16 +644,23 @@ def test_4_9_responsive_keyboard_a11y_e2e():
     print(" PASS: Mobile/desktop shell, dialog Escape, target sentuh, keyboard, struktur, dan kontras AA")
 
 
+def test_4_0_python_environment():
+    assert sys.prefix != sys.base_prefix, "Jalankan tes memakai virtual environment .venv"
+
+
 if __name__ == "__main__":
-    if sys.prefix == sys.base_prefix:
-        raise SystemExit("Jalankan tes memakai virtual environment .venv")
-    test_4_1_vite_build()
-    test_4_2_emoji_audit()
-    test_4_3_hardcoding_audit()
-    test_4_4_brand_type_precheck()
-    test_4_5_use_cases_matrix()
-    test_4_6_user_prediction_e2e()
-    test_4_7_user_dashboard_e2e()
-    test_4_8_developer_portal_e2e()
-    test_4_9_responsive_keyboard_a11y_e2e()
-    print("\nSUITE 4 (FUNCTIONAL TESTING): ALL PASS\n")
+    from run_all import run_suite
+
+    report = run_suite("4", "Suite 4: Functional Testing", [
+        ("4.0 Python virtual environment", test_4_0_python_environment),
+        ("4.1 Vite production build", test_4_1_vite_build),
+        ("4.2 Frontend emoji audit", test_4_2_emoji_audit),
+        ("4.3 Endpoint hardcoding audit", test_4_3_hardcoding_audit),
+        ("4.4 Brand and type precheck", test_4_4_brand_type_precheck),
+        ("4.5 Use-case matrix", test_4_5_use_cases_matrix),
+        ("4.6 User prediction E2E", test_4_6_user_prediction_e2e),
+        ("4.7 User dashboard E2E", test_4_7_user_dashboard_e2e),
+        ("4.8 Developer portal E2E", test_4_8_developer_portal_e2e),
+        ("4.9 Responsive, keyboard, and accessibility E2E", test_4_9_responsive_keyboard_a11y_e2e),
+    ])
+    raise SystemExit(0 if report["status"] == "PASS" else 1)

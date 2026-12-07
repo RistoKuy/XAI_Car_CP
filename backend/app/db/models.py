@@ -43,9 +43,30 @@ class EtlJob(Base):
     total_rows: Mapped[int] = mapped_column(BigInteger, default=0)
     valid_rows: Mapped[int] = mapped_column(BigInteger, default=0)
     rejected_rows: Mapped[int] = mapped_column(BigInteger, default=0)
+    dataset_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    snapshot_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     started_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TrainingJob(Base):
+    __tablename__ = "training_jobs"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    etl_job_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("etl_jobs.id"), unique=True, nullable=True)
+    dataset_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("datasets.id"), nullable=True)
+    dataset_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    snapshot_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(32))
+    source_path: Mapped[str] = mapped_column(String(1024))
+    model_version: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING")
+    error_message: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    activation_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Listing(Base):
@@ -76,6 +97,17 @@ class ModelVersion(Base):
     preprocessing_path: Mapped[str] = mapped_column(String(512))
     trained_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     active: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ModelActivation(Base):
+    __tablename__ = "model_activations"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    previous_model_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("model_versions.id"), nullable=True)
+    new_model_version_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("model_versions.id"))
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ModelMetric(Base):

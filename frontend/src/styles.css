@@ -11,6 +11,24 @@
   --color-track: #eef1f4;
 }
 
+@layer base {
+  a[href],
+  button:not(:disabled),
+  label[for],
+  label:has(input[type="checkbox"]:not(:disabled)),
+  label:has(input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  select:enabled,
+  summary {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
+  }
+}
+
 :root {
   --page: #f4f1ea;
   --surface: #fffdf8;

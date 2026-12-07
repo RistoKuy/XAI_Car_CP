@@ -2,6 +2,7 @@
   "model_version": "xgb-v1",
   "seed": 42,
   "dataset": "./dataset.csv",
+  "dataset_sha256": "8647d040ed9ad37d5552cb750c308d217323a5bdc309914445078371c49022d2",
   "params": {
     "objective": "reg:squarederror",
     "base_score": null,

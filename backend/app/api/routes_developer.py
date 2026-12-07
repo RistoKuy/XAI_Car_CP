@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from fastapi import Depends
 
 from app.core.config import get_settings
-from app.db.models import Dataset, EtlJob, Listing, ModelVersion, Prediction
+from app.db.models import Dataset, EtlJob, Listing, Prediction
 from app.db.session import get_db
 from app.repositories import model_repository
 from app.services.model_manager import get_manager
@@ -24,10 +24,10 @@ def developer_overview(db: Session = Depends(get_db)):
     predictions = db.query(func.count(Prediction.id)).scalar() or 0
     jobs_total = db.query(func.count(EtlJob.id)).scalar() or 0
     last_job = db.query(EtlJob).order_by(EtlJob.started_at.desc()).first()
-    mv = model_repository.get_active(db, s.MODEL_VERSION)
+    mv = model_repository.get_active(db)
     return {
         "backend": {"status": "ok" if mgr.loaded else "model-not-loaded",
-                    "model_version": s.MODEL_VERSION, "model_loaded": mgr.loaded},
+                    "model_version": mv.version if mv else None, "model_loaded": mgr.loaded},
         "database": {"listings": listings, "datasets": db.query(func.count(Dataset.id)).scalar() or 0,
                      "predictions": predictions},
         "dataset_active": None if ds is None else {

@@ -15,38 +15,22 @@ from app.api.routes_stats import router as stats_router
 from app.core.config import get_settings
 from app.core.memory import release_freed_memory
 from app.db.models import Base
+from app.db.migrations import ensure_etl_columns
 from app.db.session import SessionLocal, engine
 from app.repositories.model_repository import ensure_active_version
 from app.services.model_manager import get_manager
 from app.services.stats_service import seed_if_empty
 
 
-def _ensure_etl_columns() -> None:
-    # Tambahkan kolom metadata ETL pada tabel datasets yang sudah ada.
-    from sqlalchemy import text
-    stmts = [
-        "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT 'READY'",
-        "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS row_count BIGINT DEFAULT 0",
-        "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS valid_rows BIGINT DEFAULT 0",
-        "ALTER TABLE datasets ADD COLUMN IF NOT EXISTS rejected_rows BIGINT DEFAULT 0",
-    ]
-    with engine.begin() as conn:
-        for stmt in stmts:
-            try:
-                conn.execute(text(stmt))
-            except Exception:
-                pass
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Muat artefak ML, inisialisasi skema/seed DB, dan pangkas heap startup.
-    get_manager().load()
     Base.metadata.create_all(bind=engine)
-    _ensure_etl_columns()
+    ensure_etl_columns()
     db = SessionLocal()
     try:
         mv = ensure_active_version(db)
+        get_manager().load_version(mv.version, mv.artifact_path, mv.preprocessing_path)
         s = get_settings()
         seed_if_empty(db, mv.dataset_id, s.SEED_CSV_PATH, s.SEED_ON_STARTUP, s.SEED_FALLBACK_CSV_PATH)
     finally:

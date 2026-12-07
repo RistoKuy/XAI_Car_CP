@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class ModelRollbackRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=100)
 
 
 class ModelActiveResponse(BaseModel):
