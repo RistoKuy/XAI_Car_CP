@@ -198,9 +198,9 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 Metode baku (detail perintah di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian), skrip di `testing/run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`). Semua suite Python dijalankan dari `.venv` Python 3.11; Suite 4 menjalankan Chromium Playwright terhadap `E2E_BASE_URL` (User Portal) dan `E2E_DEV_BASE_URL` (Developer Portal; default diturunkan ke `DEVELOPER_PORT`).
 
 - **Pre-task wajib**: `git log -n 10 --oneline`, `git status --short`, `git diff --check`; baca `AGENTS.md` + `README.md` + `.env.example` + header `dataset.csv`. Jangan timpa `artifacts/.../xgb-v1/` (retrain uji ke `ARTIFACT_ROOT` temp).
-- **Data Validation** (`testing/1_data_validation.py`): `profile_dataset.py` -> `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553`, korelasi `KM_1-KM_2 ~0.999`; quality check duplikat/batas/teks-baseline; aturan tolak ETL (`etl_service.py:11-55`) untuk header hilang, `Baru`, year/km/price/kategori/mode invalid.
-- **Backend unit test (Pytest, SQLite)**: `cd backend && python -m pytest tests -q` -> 31 passed pada verifikasi 7 Des 2026; preprocessing, prediction + SHAP, schema validation, ETL snapshots, job/version allocation, worker recovery, quality gate, stale candidate rejection, promotion, rollback, repository roundtrip, dan kecocokan merek/tipe.
-- **API test**: `GET /health` (200/`xgb-v1`, 503 bila model down), `/brand-types/compatibility`, prediction valid/invalid, ETL upload Update/Replace, `GET /training/jobs`, `POST /models/rollback`, `GET /predictions/{id}`, pembatasan API admin di port 80, serta `models/active` dan `stats/dataset` yang tetap publik.
+- **Data Validation** (`testing/1_data_validation.py`): `profile_dataset.py` -> `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553`, korelasi `KM_1-KM_2 ~0.999`; quality check duplikat/batas/teks-baseline; aturan tolak ETL (`etl_service.py:11-55`) untuk header hilang, `Baru`, year/km/price/kategori/mode invalid. `testing/run_all.py` memuat helper laporan dan menjalankan Suite 0-5 berurutan. Setiap suite menulis laporan JSON di `testing/reports/`; runner juga menulis laporan gabungan. Gunakan `TEST_REPORT_DIR` untuk mengganti direktori. Status dan detail kegagalan tetap tersimpan meskipun pemeriksaan sebelumnya gagal.
+- **Backend unit test (Pytest, SQLite)**: `cd backend && python -m pytest tests -q` -> 32 passed pada verifikasi 7 Des 2026; preprocessing, prediction + SHAP, schema validation, ETL snapshots, header wajib, job/version allocation, worker recovery, quality gate, stale candidate rejection, promotion, rollback, repository roundtrip, dan kecocokan merek/tipe. Suite 0 di `testing/run_all.py` menguji helper laporan JSON sebelum Suite 1-5 berjalan.
+- **API test**: `GET /health` (200/`xgb-v1`, 503 bila model down), `/brand-types/compatibility`, prediction valid/invalid, ETL upload Update/Replace, `GET /training/jobs`, `POST /models/rollback`, `GET /predictions/{id}`, pembatasan API admin di port 80, serta `models/active` dan `stats/dataset` yang tetap publik. Suite integration menerima `INTEGRATION_USER_URL` dan `INTEGRATION_DEV_URL`; arahkan ke stack disposable karena upload valid mengubah dataset dan membuat job training.
 - **Frontend test**: `npm run build` dua entry terisolasi + meta `noindex` developer, 0 emoji, tanpa hardcode, dan routing UC1-UC7. Playwright Chromium memeriksa User Portal (beranda/model card, tema, validasi enam field, batas tahun/km, fallback `km_2`, prediksi + 6 SHAP, reset, Geely + Avanza dan Datsun + Honda City tanpa POST, prefiks merek, tipe asing, error jaringan), Dashboard Data (8 metrik, histogram 12 bucket, transmisi, pie tahun, lokasi, merek), serta Developer Portal (overview, model, ETL, upload tanpa file/CSV `Baru` -> 400, playground + SHAP, Swagger UI). Shell responsif 390px/768px tanpa overflow, target sentuh >=44px, pengiriman form via keyboard, struktur aksesibilitas, dan rasio kontras WCAG AA terang serta gelap (token `--on-accent`). Tidak ada error JavaScript.
 - **Integration test**: React → Nginx → FastAPI → XGBoost → SHAP → PostgreSQL; Docker E2E (`compose config/up/ps` + curl health/predict/overview); port 80 menolak API admin/detail prediction, port `127.0.0.1:8081` tetap menyediakan API developer; `model_version` tertelusur ke baris `predictions` (JSONB).
 - **Model & XAI gate**: 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`; retrain seed 42 -> `R2>=0.93, MAPE<=9%`; additivitas `|base+sum(shap)-price|<=Rp1.000`; latensi < `INFERENCE_TIMEOUT_S`; 5 skenario (tipikal/km-ekstrem/tahun-tua/asing/fallback).
@@ -439,11 +439,11 @@ loopback `/api/v1/models/rollback`.
 Backend test suite mencakup health, prediction, validation, model
 metadata, ETL upload dan snapshot Update/Replace, worker training, quality gate,
 stale revision, version allocation, rollback, dataset detail, ETL history,
-overview, dan kecocokan merek/tipe (`31 passed` pada 7 Des 2026). Playwright
+overview, dan kecocokan merek/tipe (`32 passed` pada 7 Des 2026). Playwright
 tersedia di `requirements-test.txt`; seluruh suite dijalankan
 dengan `.venv` Python 3.11. Metode lengkap
 di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian); skrip di
-`testing/` (`run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`).
+`testing/` (`run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`). Jalankan `run_all.py` untuk Suite 0-5 berurutan. Setiap suite menghasilkan JSON per pemeriksaan di `testing/reports/suite-<id>.json`; runner menulis ringkasan gabungan `suite-all.json`. Laporan berisi status, durasi, stdout/stderr, dan error/traceback. `TEST_REPORT_DIR` mengatur direktori laporan; hasil runtime tidak dilacak Git.
 
 Hasil resmi 13 Okt 2026 (commit `e96a380`): 6/6 kategori PASS, 0 FAIL —
 Data (22679 baris, 21553 Bekas/Used, korelasi 0.998979), Unit (17 passed 1.29s),
@@ -473,6 +473,28 @@ Python 3.11 tidak tersedia). Backend `python -m pytest tests -q` dari
 dari `frontend/`: PASS, Vite 6.4.3, 528 ms. `docker compose config -q` dan
 `git diff --check`: PASS. Suite 1, Docker E2E, Playwright, dan Suite 5 tidak
 dijalankan. Rincian di README Fase 5.
+
+Percobaan awal laporan JSON 7 Des 2026: helper report PASS, tetapi Suite 1 gagal
+saat memuat seluruh `Settings` tanpa `.env`, dan runner tanpa `.venv` BLOCKED.
+Akar masalah dan perubahan berikutnya dicatat di README Fase 5.
+
+Verifikasi aktual seluruh testing, 7 Des 2026: Windows, Python 3.11.15 di
+`.venv`, Docker Compose aktif. `testing/run_all.py` menghasilkan 5/5 suite PASS,
+0 FAIL, 0 BLOCKED; seluruh 22 pemeriksaan PASS. Suite 1: profil dan quality
+check dataset lulus, 0 duplikat, 8 aturan ETL lulus. Suite 2: 32 passed dan 1
+peringatan deprecation. Suite 2 setelah integrasi helper laporan sebagai Suite 0: 3/3 pemeriksaan lulus. Suite 3 lulus pada stack Docker terisolasi dengan
+PostgreSQL, artifact, dan snapshot sementara. Suite 4: build dan Playwright
+User/Developer Portal lulus. Suite 5: artifact valid, `R2=0,9364`,
+`MAPE=8,19%`, lima skenario SHAP lulus, latensi maksimum 9,89 ms. JSON per-suite
+dan gabungan tersimpan di `testing/reports/`. Suite 3 memakai URL lingkungan
+`INTEGRATION_USER_URL` dan `INTEGRATION_DEV_URL` agar upload ETL tidak menyentuh
+database stack lokal. Laporan dan rincian ada di README Fase 5.
+
+Setelah helper laporan digabung ke `testing/run_all.py` pada 7 Des 2026,
+self-test runner Suite 0 lulus, Suite 1 lulus 3/3, dan Suite 2 lulus 3/3 dengan
+32 backend test. Runner penuh belum dijalankan ulang setelah konsolidasi; Suite 3
+harus memakai stack disposable karena upload ETL mengubah dataset dan membuat
+job retraining. Detail di README Fase 5.
 
 CP dianggap selesai ketika dataset tervalidasi, pipeline native categorical dapat
 melatih model versioned, metrik dan explanation tersedia, endpoint prediction /

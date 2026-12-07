@@ -39,6 +39,12 @@ def _get_or_create_dataset(db: Session) -> Dataset:
     return ds
 
 
+def _validate_headers(fieldnames: list[str] | None) -> None:
+    missing = sorted(REQUIRED - set(fieldnames or []))
+    if missing:
+        raise ValueError(f"kolom wajib hilang: {', '.join(missing)}")
+
+
 def _parse_row(r: dict, s) -> dict | None:
     # Validasi dan normalisasi satu baris CSV, kembalikan None jika ditolak.
     if r.get("listing__type") not in ALLOWED_TYPES:
@@ -106,9 +112,7 @@ def run_etl(db: Session, raw, filename: str, mode: str) -> dict:
     db.flush()
     try:
         reader = csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
-        if not reader.fieldnames or not REQUIRED.issubset(set(reader.fieldnames or [])):
-            missing = sorted(REQUIRED - set(reader.fieldnames or []))
-            raise ValueError(f"kolom wajib hilang: {', '.join(missing)}")
+        _validate_headers(reader.fieldnames)
     except ValueError:
         raise
     except (UnicodeDecodeError, csv.Error) as e:

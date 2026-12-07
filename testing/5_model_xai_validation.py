@@ -4,6 +4,7 @@ import json
 import hashlib
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -35,16 +36,21 @@ def test_5_1_artifact_contract():
 def test_5_2_reproducibility():
     # Uji reproduksibilitas training baseline di direktori temp terisolasi dengan seed 42.
     print("--- [5.2] Reproducibility Retraining Check ---")
+    artifact_root = f"/tmp/otovalue-test-{uuid.uuid4().hex}"
     cmd = [
         "docker", "exec",
-        "-e", "ARTIFACT_ROOT=/tmp/artifacts-test",
+        "-e", f"ARTIFACT_ROOT={artifact_root}",
         "-e", "MODEL_VERSION=xgb-retest",
         "-e", "DATASET_PATH=/app/dataset.csv",
         "-e", "RANDOM_SEED=42",
         "-e", "PYTHONPATH=/app",
-        "xai-car-cp-backend-1", "python", "/app/ml_scripts/train_baseline.py"
+        "xai-car-cp-backend-1", "python", "/app/ml/scripts/train_baseline.py"
     ]
     res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    if res.stdout:
+        print(res.stdout.strip())
+    if res.stderr:
+        print(res.stderr.strip(), file=sys.stderr)
     assert res.returncode == 0, f"Training baseline reproduksibilitas gagal:\n{res.stderr}"
     assert "SHAP ok" in res.stdout, f"SHAP global TreeExplainer tidak terdeteksi:\n{res.stdout}"
     assert "R2=0.93" in res.stdout, f"R² hasil re-train di bawah 0.93:\n{res.stdout}"
@@ -92,7 +98,11 @@ for name, row in test_cases:
     print(" PASS: Seluruh 5 kasus uji memenuhi additivitas SHAP (|residu| <= 1000), sorting, dan determinisme")
 
 if __name__ == "__main__":
-    test_5_1_artifact_contract()
-    test_5_2_reproducibility()
-    test_5_3_xai_correctness()
-    print("\nSUITE 5 (MODEL & XAI VALIDATION): ALL PASS\n")
+    from run_all import run_suite
+
+    report = run_suite("5", "Suite 5: Model and XAI Validation", [
+        ("5.1 Model artifact contract", test_5_1_artifact_contract),
+        ("5.2 Training reproducibility", test_5_2_reproducibility),
+        ("5.3 Native Tree SHAP correctness", test_5_3_xai_correctness),
+    ])
+    raise SystemExit(0 if report["status"] == "PASS" else 1)

@@ -12,6 +12,7 @@ __pycache__/
 venv/
 .env_venv/
 .pytest_cache/
+/testing/reports/
 .coverage
 htmlcov/
 .mypy_cache/
@@ -53,3 +54,4 @@ Thumbs.db
 # Jupyter
 .ipynb_checkpoints/
 .playwright-cli/
+.superpowers/sdd/

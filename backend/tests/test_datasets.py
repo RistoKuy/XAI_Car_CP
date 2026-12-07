@@ -5,12 +5,14 @@ import uuid
 
 import pytest
 
-from app.db.models import EtlJob, Listing, TrainingJob
-from app.db.session import SessionLocal
+from app.db.models import Base, EtlJob, Listing, TrainingJob
+from app.db.session import SessionLocal, engine
+from app.services.etl_service import REQUIRED, _validate_headers
 
 
 @pytest.fixture(autouse=True)
 def _clean():
+    Base.metadata.create_all(bind=engine)
     _wipe()
     yield
     _wipe()
@@ -104,6 +106,12 @@ def test_invalid_upload_does_not_create_training_job(client):
         assert db.query(TrainingJob).count() == 0
     finally:
         db.close()
+
+
+def test_validate_headers_accepts_required_columns_and_rejects_missing_columns():
+    assert _validate_headers(sorted(REQUIRED)) is None
+    with pytest.raises(ValueError, match="kolom wajib hilang"):
+        _validate_headers(["brand", "year"])
 
 
 def test_upload_rejects_bad_schema(client):

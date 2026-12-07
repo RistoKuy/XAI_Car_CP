@@ -571,15 +571,20 @@ testing/
 - Memvalidasi dataset mentah `dataset.csv`: 22.679 baris, 14 kolom, 0 missing value, 21.553 listing Bekas/Used (1.126 listing Baru dibuang).
 - Memverifikasi korelasi `KM_1` dan `KM_2` (~0.999 redundansi).
 - Menguji aturan penolakan data ETL (`REQUIRED` headers, tahun di luar batas, KM negatif/ekstrem, harga negatif, kategori kosong/whitespace).
+- `testing/run_all.py` memuat helper laporan dan pemeriksaan helper. Jalankan satu perintah itu untuk menjalankan Suite 0 sampai 5 berurutan. Setiap suite menulis `testing/reports/suite-<id>.json`; runner juga menulis `suite-all.json`. Laporan memuat waktu, status, durasi, stdout/stderr, exception dan traceback. Atur direktori dengan `TEST_REPORT_DIR`; laporan dibuang dari Git.
 
 ### Suite 2: Unit Testing (`testing/2_unit_testing.py`)
-- Menjalankan 31 unit test backend Pytest pada `backend/tests` (SQLite): healthcheck, validasi request Pydantic, transformasi kategorikal, prediksi, dataset dan ETL, snapshot revisi, worker training, promosi kandidat, serta rollback.
+- Menjalankan 32 unit test backend Pytest pada `backend/tests` (SQLite): healthcheck, validasi request Pydantic, transformasi kategorikal, prediksi, dataset dan ETL, snapshot revisi, worker training, promosi kandidat, serta rollback.
 - Menjalankan kompilasi statis `compileall` dan verifikasi `git diff --check`.
 - Menguji fungsionalitas pemformatan mata uang Rupiah pada `frontend/src/utils/formatCurrency.js`.
 
+### Suite 0: Report Helper Validation (`testing/run_all.py`)
+- Runner menguji writer JSON secara langsung: status pass/fail, ringkasan, stdout, error dan traceback.
+- Pemeriksaan juga memastikan hanya environment variable yang diizinkan yang dicatat, lalu menghapus laporan uji sementara.
+
 ### Suite 3: Integration Testing (`testing/3_integration_testing.py`)
 - Menguji integrasi REST API di kedua port: API user dan `/brand-types/compatibility` tersedia di port 80; pemeriksaan API membuktikan `Datsun + Honda City` mismatch; `GET /predictions/{id}` dan endpoint administratif hanya tersedia di port 8081.
-- Menguji upload CSV: port 80 menolak upload dengan 404, port 8081 menerima upload valid, dan data dengan mode/header/listing tidak valid ditolak dengan 400. Upload Update/Replace yang sukses menyimpan snapshot dan antrean versi training berikutnya.
+- Menguji upload CSV: port 80 menolak upload dengan 404, port 8081 menerima upload valid, dan data dengan mode/header/listing tidak valid ditolak dengan 400. Upload Update/Replace yang sukses menyimpan snapshot dan antrean versi training berikutnya. Karena upload valid mengubah dataset dan mengantrekan training, arahkan `INTEGRATION_USER_URL` dan `INTEGRATION_DEV_URL` ke stack uji yang terisolasi. Default URL mengarah ke `http://localhost` dan `http://localhost:8081`.
 - Memverifikasi isolasi Nginx: port 80 memblokir halaman/aset developer dan API administratif (HTTP 404); port 8081 loopback menyediakan API developer serta Swagger UI dan memblokir index publik (HTTP 404).
 
 ### Suite 4: Functional Testing (`testing/4_functional_testing.py`)
@@ -625,10 +630,12 @@ docker compose up -d --build --wait
 $env:E2E_BASE_URL = "http://localhost"
 # Opsional; default diturunkan dari E2E_BASE_URL + DEVELOPER_PORT (8081).
 $env:E2E_DEV_BASE_URL = "http://localhost:8081"
+# Opsional; default laporan adalah testing/reports/.
+$env:TEST_REPORT_DIR = "testing/reports"
 .venv\Scripts\python.exe testing\run_all.py
 ```
 
-Suite 4 membutuhkan stack Docker yang aktif, `E2E_BASE_URL` yang menunjuk ke User Portal, dan Developer Portal pada `E2E_DEV_BASE_URL` atau port `DEVELOPER_PORT`. Tanpa Docker, jalankan tes statis secara terpisah atau lewati Suite 4. Semua suite Python dijalankan oleh interpreter `.venv` melalui runner.
+Jalankan `.venv\Scripts\python.exe testing\run_all.py` untuk seluruh suite secara berurutan; tidak perlu menjalankan suite satu per satu. Laporan JSON per suite dan ringkasan gabungan dibuat meskipun satu pemeriksaan gagal. Status `BLOCKED` dicatat jika runner dijalankan tanpa virtual environment `.venv`. Suite 4 membutuhkan stack Docker yang aktif, `E2E_BASE_URL` yang menunjuk ke User Portal, dan Developer Portal pada `E2E_DEV_BASE_URL` atau port `DEVELOPER_PORT`. Tanpa Docker, jalankan tes statis secara terpisah atau lewati Suite 4. Semua suite Python dijalankan oleh interpreter `.venv` melalui runner.
 
 ### Hasil eksekusi resmi (13 Okt 2026, commit `e96a380`) — verdict GO
 
@@ -704,6 +711,34 @@ Docker Compose tidak dijalankan untuk E2E.
 | Suite 5, model/XAI | NOT RUN | `python testing\5_model_xai_validation.py` | Tidak dijalankan |
 | Compose config | PASS | `docker compose config -q` | Konfigurasi valid |
 | Diff hygiene | PASS | `git diff --check` | Tidak ada whitespace error |
+
+### Verifikasi laporan JSON, 7 Des 2026
+
+Lingkungan: Windows, Python sistem 3.13.14; `.venv` Python 3.11 tidak tersedia.
+
+| Pemeriksaan | Status | Perintah | Bukti |
+|---|:---:|---|---|
+| Self-test helper laporan JSON | PASS | `.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'testing'); import run_all; run_all.test_report_writer()"` | Memeriksa status, ringkasan, output, error, traceback, dan penyaringan environment di direktori sementara |
+| Backend unit test | PASS | `.venv/Scripts/python.exe -m pytest tests -q` dari `backend/` | 32 passed, 1 deprecation warning |
+| Suite 1 | PASS | `.venv/Scripts/python.exe testing/1_data_validation.py` | 3/3 pemeriksaan PASS; 22.679 baris, 0 missing, 21.553 Bekas/Used, korelasi 0,9990, 0 duplikat; 8 aturan ETL lolos |
+| Suite 2 | PASS | `.venv/Scripts/python.exe testing/2_unit_testing.py` | 3/3 pemeriksaan PASS; 32 backend test, kompilasi, diff check, dan format mata uang |
+| Suite 3 | PASS | `testing/run_all.py` dengan `INTEGRATION_USER_URL=http://localhost:18080` dan `INTEGRATION_DEV_URL=http://localhost:18081` | 3/3 pemeriksaan PASS terhadap stack Docker terisolasi, port 18080/18081, dan database/artifact/snapshot sementara |
+| Suite 4 | PASS | `.venv/Scripts/python.exe testing/4_functional_testing.py` dengan URL E2E localhost | 10/10 pemeriksaan PASS, termasuk build, Playwright User/Developer Portal, responsif, keyboard, dan WCAG AA |
+| Suite 5 | PASS | `.venv/Scripts/python.exe testing/5_model_xai_validation.py` | 3/3 pemeriksaan PASS; `R2=0,9364`, `MAPE=8,19%`, 5 skenario SHAP, residu maksimum Rp116, latensi maksimum 9,89 ms |
+| Runner gabungan | PASS | `.venv/Scripts/python.exe testing/run_all.py` dengan env URL E2E dan integrasi | 5/5 suite PASS, 0 FAIL, 0 BLOCKED; laporan valid di `testing/reports/suite-all.json` |
+| Diff hygiene | PASS | `git diff --check` | Tidak ada whitespace error |
+
+Setelah integrasi, `testing/run_all.py` memuat helper JSON dan self-test laporan.
+Suite 1-5 mengimpor `run_suite` dari runner. Suite 0, Suite 1, dan Suite 2
+sudah diverifikasi setelah perubahan. Suite 3-5 belum dijalankan ulang setelah
+penggabungan; gunakan stack integrasi terisolasi sebelum menjalankan seluruh
+runner karena Suite 3 mengunggah data dan membuat job retraining.
+
+Suite 3 berjalan pada project Compose terpisah dengan port uji 18080/18081,
+volume PostgreSQL sendiri, serta artifact dan snapshot sementara. Stack pengguna
+di port 80/8081 tetap berjalan. Suite 4 memakai stack lokal pada port 80/8081 dan
+menjalankan prediksi E2E yang dapat menambahkan baris audit prediksi ke database;
+Suite 4 hanya mengirim upload ETL invalid, tidak membuat job training.
 
 ### Kriteria penerimaan
 

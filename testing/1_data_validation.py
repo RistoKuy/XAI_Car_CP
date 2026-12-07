@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Suite 1: Validasi Data dan Pemeriksaan Aturan ETL.
-import os
 import sys
-import pandas as pd
 from pathlib import Path
+from types import SimpleNamespace
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = REPO_ROOT / "dataset.csv"
 FILTERED_PATH = REPO_ROOT / "data" / "processed" / "used_filtered.csv"
 
@@ -57,10 +58,9 @@ def test_1_3_etl_rules():
 
     if has_sqlalchemy:
         sys.path.insert(0, str(REPO_ROOT / "backend"))
-        from app.services.etl_service import normalize_mode, _parse_row, REQUIRED
-        from app.core.config import get_settings
+        from app.services.etl_service import normalize_mode, _parse_row, _validate_headers, REQUIRED
 
-        s = get_settings()
+        s = SimpleNamespace(MIN_YEAR=1930, MAX_YEAR=2026, MAX_KM=1000000)
         base_row = {
             "brand": "Toyota", "brand_type": "Avanza 1.3 G", "machine_type": "Manual",
             "location": "DKI Jakarta", "year": "2020", "KM_1": "30000", "KM_2": "30000",
@@ -85,7 +85,12 @@ def test_1_3_etl_rules():
         for col in ["brand", "brand_type", "machine_type", "location"]:
             assert _parse_row({**base_row, col: "   "}, s) is None
         # Kasus 7: Header wajib
-        assert bool(REQUIRED - {"brand", "year"}), "Header parsial tidak terdeteksi"
+        assert _validate_headers(sorted(REQUIRED)) is None
+        try:
+            _validate_headers(["brand", "year"])
+            assert False, "Header parsial tidak ditolak"
+        except ValueError as exc:
+            assert "kolom wajib hilang" in str(exc)
         # Kasus 8: Normalize mode
         assert normalize_mode("update") == "append"
         assert normalize_mode("replace") == "replace"
@@ -97,10 +102,10 @@ def test_1_3_etl_rules():
     else:
         import subprocess
         runner_code = """
-from app.services.etl_service import normalize_mode, _parse_row, REQUIRED
-from app.core.config import get_settings
+from app.services.etl_service import normalize_mode, _parse_row, _validate_headers, REQUIRED
+from types import SimpleNamespace
 
-s = get_settings()
+s = SimpleNamespace(MIN_YEAR=1930, MAX_YEAR=2026, MAX_KM=1000000)
 base_row = {
     'brand': 'Toyota', 'brand_type': 'Avanza 1.3 G', 'machine_type': 'Manual',
     'location': 'DKI Jakarta', 'year': '2020', 'KM_1': '30000', 'KM_2': '30000',
@@ -118,7 +123,12 @@ assert _parse_row({**base_row, 'KM_1': '2000000'}, s) is None
 assert _parse_row({**base_row, 'price': '-1000'}, s) is None
 for col in ['brand', 'brand_type', 'machine_type', 'location']:
     assert _parse_row({**base_row, col: '   '}, s) is None
-assert bool(REQUIRED - {'brand', 'year'})
+assert _validate_headers(sorted(REQUIRED)) is None
+try:
+    _validate_headers(['brand', 'year'])
+    assert False
+except ValueError as exc:
+    assert 'kolom wajib hilang' in str(exc)
 assert normalize_mode('update') == 'append'
 assert normalize_mode('replace') == 'replace'
 try:
@@ -130,12 +140,20 @@ print('ETL_RULES_CONTAINER_OK')
 """
         cmd = ["docker", "exec", "xai-car-cp-backend-1", "python", "-c", runner_code]
         res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+        if res.stdout:
+            print(res.stdout.strip())
+        if res.stderr:
+            print(res.stderr.strip(), file=sys.stderr)
         assert res.returncode == 0 and "ETL_RULES_CONTAINER_OK" in res.stdout, f"ETL test container error: {res.stderr}\n{res.stdout}"
 
     print(" PASS: Seluruh 8 aturan ETL (header, tipe, rentang nilai, mode) lolos validasi")
 
 if __name__ == "__main__":
-    test_1_1_profiling()
-    test_1_2_quality_checks()
-    test_1_3_etl_rules()
-    print("\nSUITE 1 (DATA VALIDATION): ALL PASS\n")
+    from run_all import run_suite
+
+    report = run_suite("1", "Suite 1: Data Validation", [
+        ("1.1 Dataset profiling and basic stats", test_1_1_profiling),
+        ("1.2 Independent data quality checks", test_1_2_quality_checks),
+        ("1.3 ETL validation rules", test_1_3_etl_rules),
+    ])
+    raise SystemExit(0 if report["status"] == "PASS" else 1)
