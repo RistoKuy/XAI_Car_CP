@@ -1,12 +1,10 @@
-# OtoValue: Implementasi dan Evaluasi Sistem Prediksi Harga Mobil Bekas
+# OTOVALUE: PERANCANGAN APLIKASI PREDIKSI HARGA MOBIL BEKAS MENGGUNAKAN XGBOOST
 
-Implementasi dan evaluasi model XGBoost untuk prediksi harga mobil bekas dengan
-Explainable Artificial Intelligence menggunakan SHAP. Proof-of-concept end-to-end:
-dataset dan metadata model di PostgreSQL, preprocessing reproducible, training
-XGBoost, evaluasi MAE/RMSE/MAPE/R2, SHAP global/lokal, REST API prediksi +
-explanation + dataset/ETL/model management, dua portal ReactJS terisolasi
-(User Portal publik + Developer Portal loopback-only), seluruh stack
-containerized dengan Docker.
+OtoValue adalah aplikasi untuk memperkirakan harga mobil bekas menggunakan
+XGBoost dan menjelaskan faktor yang memengaruhi hasil prediksi dengan SHAP.
+Rancangannya mencakup pengolahan data dan pelatihan model, REST API berbasis
+FastAPI, penyimpanan PostgreSQL, serta User Portal dan Developer Portal berbasis
+ReactJS. Seluruh layanan dijalankan menggunakan Docker Compose.
 
 ## Metodologi
 
@@ -21,6 +19,52 @@ Dokumentasi ini disusun dalam 7 fase pengembangan. Urutan fase = urutan baca.
 | [Fase 5: Integrasi dan Pengujian](#fase-5-integrasi-dan-pengujian) | 5 suite `testing/`, metode eksekusi, matriks XAI, kriteria penerimaan |
 | [Fase 6: Deployment](#fase-6-deployment) | Konfigurasi env passwordless, Docker Compose, troubleshooting |
 | [Fase 7: Pemeliharaan dan Evaluasi](#fase-7-pemeliharaan-dan-evaluasi) | Keterbatasan CP dan hasil evaluasi GO |
+
+## Menjalankan OtoValue untuk pertama kali
+
+Ikuti langkah berikut dari root repository. Siapkan Git, Docker Desktop dengan Docker Compose v2, dan Python 3.11. Docker harus berjalan sebelum pemeriksaan persiapan.
+
+1. Clone repository dan buka direktori proyek:
+
+   ```bash
+   git clone https://github.com/RistoKuy/XAI_Car_CP.git
+   cd XAI_Car_CP
+   ```
+
+2. Pastikan `dataset.csv` tersedia di root repository. Siapkan `.env` dari contoh bila ingin mengatur konfigurasi sendiri. Konfigurasi bawaan mendukung penggunaan lokal tanpa password, sehingga langkah ini opsional.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Di PowerShell, gunakan `Copy-Item .env.example .env`. Jangan ubah `DATASET_PATH` agar berbeda dari `dataset.csv` di root repository.
+
+3. Jalankan pemeriksaan persiapan dari root repository:
+
+   ```bash
+   python prepare_deployment.py
+   ```
+
+   Skrip memakai Python 3.11 yang sudah terpasang, menyiapkan `.venv` dan dependensi backend, memvalidasi dataset, memeriksa atau melatih artifact model yang diperlukan, lalu memeriksa konfigurasi dan membangun image Docker. Skrip tidak memasang Python atau Docker. Lanjutkan hanya jika hasil akhirnya `SIAP DEPLOY`. Jika pemeriksaan berhenti, selesaikan masalah yang dilaporkan lalu jalankan kembali.
+
+4. Jalankan seluruh layanan dan periksa statusnya:
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+   Pastikan layanan berstatus `Up` atau `healthy`, termasuk `training_worker`.
+
+5. Buka aplikasi:
+   - User Portal: <http://localhost/>
+   - Halaman prediksi: <http://localhost/#/prediksi>
+   - Developer Portal: <http://localhost:8081/>
+   - Swagger API: <http://localhost:8081/docs>
+
+   Port Developer Portal hanya terikat ke loopback komputer lokal.
+
+Untuk menghentikan layanan, jalankan `docker compose down`. Perintah `docker compose down -v` juga menghapus volume database.
 
 ## Daftar isi
 
