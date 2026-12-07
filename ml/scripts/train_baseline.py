@@ -34,6 +34,7 @@ FEATURES = NUM + CATEGORICAL
 df = pd.read_csv(DATASET_PATH)
 df = df[df["listing__type"].isin(["Bekas", "Used"])].copy()
 df = df.rename(columns={"KM_1": "km_1"})
+df = df.drop_duplicates()
 df = df[FEATURES + ["price"]].dropna()
 print(f"train rows={len(df)} features={FEATURES}")
 

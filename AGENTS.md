@@ -206,6 +206,7 @@ Metode baku (detail perintah di [README Fase 5](README.md#fase-5-integrasi-dan-p
 - **Model & XAI gate**: 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`; retrain seed 42 -> `R2>=0.93, MAPE<=9%`; additivitas `|base+sum(shap)-price|<=Rp1.000`; latensi < `INFERENCE_TIMEOUT_S`; 5 skenario (tipikal/km-ekstrem/tahun-tua/asing/fallback).
 - **Hasil resmi 13 Okt 2026 (commit `e96a380`)**: 6/6 PASS, 0 FAIL, 0 SKIPPED — Data (0 null/duplikat, 8 kasus ETL), Unit (`17 passed` 1.29s), Integration (isolasi port terkonfirmasi), Functional (build 1.37s, 0 emoji, UC1-UC7), XAI (retrain `R2=0.9364, MAPE=8.19%`, residu maks Rp116, latensi maks 14.5 ms). Verdict: **GO**.
 - **Hasil Suite 4 frontend 5 Des 2026 (Docker live)**: `4.1` sampai `4.9` PASS, 0 FAIL, 0 SKIPPED. Stack Compose aktif dengan model `xgb-v1` dan 21.557 listing. Cakupan: build dua entry, 0 emoji, tanpa hardcode, UC1-UC7, User Portal (validasi enam field, batas tahun/km, fallback `km_2`, prediksi + 6 SHAP, reset, mismatch tanpa POST, prefiks merek, tipe asing, error jaringan), Dashboard Data (8 metrik, histogram 12 bucket), Developer Portal (overview, model, ETL, upload CSV invalid 400, playground + SHAP, Swagger UI), shell 390px/768px, keyboard, target sentuh >=44px, struktur aksesibilitas, dan kontras WCAG AA terang serta gelap. Data tetap 21.557 listing dan 2 ETL job setelah eksekusi. Detail di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian).
+- **Hasil persiapan deploy 7 Des 2026**: Windows, `.venv` Python 3.11, Docker Desktop 29.10.1. `python prepare_deployment.py` PASS: dependensi tersedia, Suite 1 3/3, profiling 22.679 baris dan 21.553 Bekas/Used, enam artifact xgb-v1 valid dan load model/preprocessor PASS, training dilewati, Compose config PASS, tiga image berhasil dibangun, output `SIAP DEPLOY`. Jalur training juga diuji dengan versi sementara `prep-verification-20261207`: enam artifact dibuat dan model/preprocessor berhasil dimuat; direktori uji dihapus. Kedua jalur menghasilkan `SIAP DEPLOY`. Test program 7/7 PASS; `git diff --check` PASS. Backend `python -m pytest tests -q` dari `backend/`: 31 passed, 1 failed (11,45 detik). Test rollback mendapat 202, bukan 200, karena SHA-256 artifact xgb-v1 berbeda dari `dataset.csv` saat ini. Rincian ada di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian).
 - **Hasil retraining 7 Des 2026**: Windows, Python 3.11.15, npm 11.21.3. Suite 1 `python testing\1_data_validation.py` BLOCKED oleh path repo yang salah; pemeriksaan langsung dataset lulus. Suite 2 `python -m pytest tests -q` dari `backend/` PASS, 31 passed, 1 deprecation warning, 10,61 detik. Suite 3 Docker E2E NOT RUN. Suite 4 `npm run build` dan Playwright sementara dengan API mock PARTIAL PASS, lima lebar 320-1440 px tanpa overflow, 0 console warning/error. Suite 5 `python testing\5_model_xai_validation.py` PARTIAL, artifact check 5.1 lulus, lalu container lama gagal menemukan `/app/ml_scripts/train_baseline.py`; training lokal sementara PASS, 6 artifact, `R2=0,9371`, `MAPE=8,40%`, Tree SHAP `(200, 6)`, `model.json` xgb-v1 tidak berubah. `docker compose config -q` PASS. Docker E2E untuk worktree ini belum dijalankan. Rincian di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian).
 - **Acceptance criteria (§20)**: dataset tervalidasi, preprocessing jalan tanpa manual intervention, XGBoost terlatih & tersimpan sebagai artifact, prediction pada test set, MAE/RMSE/MAPE/R² terhitung, SHAP global + local dibuat, endpoint prediction berjalan, ReactJS mengirim input & menampilkan predicted price + SHAP explanation, PostgreSQL menyimpan dataset metadata + prediction log, semua service jalan dengan `docker compose up`, `model_version` dapat ditelusuri dari prediction response.
 
@@ -360,6 +361,16 @@ python ml/scripts/profile_dataset.py
 python ml/scripts/train_baseline.py
 ```
 
+Persiapan deployment untuk developer baru atau developer yang sudah memiliki
+artifact dilakukan dengan `python prepare_deployment.py` dari root repository.
+Program memastikan Python 3.11 dan `.venv`, memasang `backend/requirements.txt`,
+menjalankan validasi data serta profiling, melatih versi yang belum memiliki
+artifact lengkap, memverifikasi enam artifact dan load model/preprocessor, lalu
+memeriksa Docker daemon, konfigurasi Compose, dan membangun image. Artifact lengkap tidak
+dilatih ulang. Direktori artifact parsial tidak ditimpa. Program mencetak
+`SIAP DEPLOY` hanya jika seluruh pemeriksaan lulus; setelah itu jalankan
+`docker compose up -d --build`. Program tidak memasang Python atau Docker.
+
 Setiap training run menyimpan seed, feature list, categorical feature list,
 hyperparameters, dataset reference, metrics, dan model version.
 
@@ -424,11 +435,14 @@ tidak dipublish ke public network. Nginx mempublikasikan User Portal pada port
 80 membatasi API administratif; endpoint tersebut hanya tersedia pada port 8081.
 
 ```text
+python prepare_deployment.py
 docker compose up -d --build
 User Portal:      http://localhost/
 Developer Portal: http://localhost:8081/
 Swagger:          http://localhost:8081/docs
 ```
+
+`prepare_deployment.py` harus mencetak `SIAP DEPLOY` sebelum Compose dijalankan.
 
 Pastikan service `training_worker` hidup dan periksa antrean melalui
 `GET /api/v1/training/jobs`. Rollback tersedia di Developer Portal dan API

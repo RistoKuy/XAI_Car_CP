@@ -376,6 +376,18 @@ python ml/scripts/profile_dataset.py   # profiling + filter -> data/processed/
 python ml/scripts/train_baseline.py    # latih + evaluasi + simpan artifact
 ```
 
+Sebelum menjalankan Docker pada clone baru, jalankan `python prepare_deployment.py`.
+Program ini memakai `.venv` Python 3.11, memasang dependensi dari
+`backend/requirements.txt`, memvalidasi dataset, membuat hasil filter, lalu
+melatih model hanya bila artifact versi `MODEL_VERSION` belum tersedia. Jika
+artifact sudah ada, program memeriksa keenam file, versi, dan kemampuan memuat
+model/preprocessor tanpa menimpanya. Program juga memeriksa Docker daemon dan
+konfigurasi Compose, lalu membangun image tanpa menyalakan container. Hanya setelah
+semua pemeriksaan lulus, program mencetak `SIAP DEPLOY`. Program memakai `dataset.csv` di root repo karena Compose
+memasang file tersebut ke backend; `DATASET_PATH` yang menunjuk ke file lain
+ditolak agar model training dan dataset container tidak berbeda. Setelah itu
+jalankan `docker compose up -d --build`.
+
 Worker memproses antrean di luar request upload. Kandidat hanya dipromosikan
 setelah enam artifact lolos validasi, metrik memenuhi `MIN_MODEL_R2` dan
 `MAX_MODEL_MAPE`, serta revisi dataset masih terbaru. Kegagalan menjaga model
@@ -740,6 +752,26 @@ di port 80/8081 tetap berjalan. Suite 4 memakai stack lokal pada port 80/8081 da
 menjalankan prediksi E2E yang dapat menambahkan baris audit prediksi ke database;
 Suite 4 hanya mengirim upload ETL invalid, tidak membuat job training.
 
+### Verifikasi persiapan deploy, 7 Des 2026
+
+Lingkungan: Windows, `.venv` Python 3.11, Docker Desktop 29.10.1. Perintah
+`python prepare_deployment.py` lulus: dependensi backend tersedia, Suite 1 data
+3/3 lulus, profiling menghasilkan 22.679 baris dan 21.553 listing Bekas/Used,
+keenam artifact `xgb-v1` ada dan model/preprocessor dapat dimuat. Training
+terlewati karena artifact sudah tersedia. Uji jalur training dengan
+`MODEL_VERSION=prep-verification-20261207` juga lulus: training membuat enam
+artifact, model/preprocessor termuat, dan direktori artifact uji dihapus setelah
+verifikasi. `docker compose config -q` dan `docker compose build` lulus untuk
+ketiga image. Kedua jalur mencetak `SIAP DEPLOY`. Unit test program: 7/7 lulus.
+`git diff --check` lulus.
+
+Pemeriksaan backend `python -m pytest tests -q` dari `backend/` menghasilkan
+31 passed dan 1 failed dalam 11,45 detik. Test rollback mengharapkan HTTP 200,
+tetapi mendapat 202 karena hash dataset yang tercatat pada artifact `xgb-v1`
+tidak cocok dengan `dataset.csv` saat ini. Kegagalan ini bukan bagian dari
+program persiapan; program hanya memeriksa keberadaan, versi, dan kemampuan
+memuat artifact.
+
 ### Kriteria penerimaan
 
 - [x] Dataset dimuat dan divalidasi (21.553 Bekas/Used, 0 missing).
@@ -794,9 +826,16 @@ Prasyarat: Docker + Docker Compose v2.
 
 ```bash
 cp .env.example .env          # opsional, default sudah passwordless
-docker compose up -d --build  # bangun + jalankan semua service
+python prepare_deployment.py  # siapkan environment, dataset, artifact, dan cek Docker
+docker compose up -d --build  # jalankan hanya setelah output SIAP DEPLOY
 docker compose ps             # pastikan semua Up/healthy
 ```
+
+Program persiapan memakai Python 3.11 yang sudah tersedia di sistem untuk
+membuat `.venv` jika belum ada. Ia tidak memasang Python atau Docker. Jika
+artifact versi yang diminta sudah valid, training dilewati; jika belum ada,
+program menjalankan validasi dan training. Artifact parsial yang telah ada
+membuat program berhenti agar tidak menimpa berkas secara otomatis.
 
 Pastikan service `training_worker` juga berjalan. Worker menulis artifact versi
 baru ke `ARTIFACT_ROOT`; artifact baseline `xgb-v1` tetap read-only. Periksa
