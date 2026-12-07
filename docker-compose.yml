@@ -23,19 +23,57 @@ services:
       - "8000"
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://app@postgres:5432/carprice}
-      MODEL_DIR: /app/artifacts
+      MODEL_DIR: /app/model_artifacts/${MODEL_VERSION:-xgb-v1}
       MODEL_VERSION: ${MODEL_VERSION:-xgb-v1}
+      DATASET_SNAPSHOT_DIR: ${DATASET_SNAPSHOT_DIR:-/app/snapshots}
+      DATASET_PATH: /app/dataset.csv
+      ARTIFACT_ROOT: /app/model_artifacts
+      TRAINING_SCRIPT_PATH: /app/ml/scripts/train_baseline.py
+      RANDOM_SEED: ${RANDOM_SEED:-42}
+      MIN_MODEL_R2: ${MIN_MODEL_R2:-0.93}
+      MAX_MODEL_MAPE: ${MAX_MODEL_MAPE:-9}
+      TRAINING_TIMEOUT_S: ${TRAINING_TIMEOUT_S:-3600}
+      TRAINING_POLL_INTERVAL_S: ${TRAINING_POLL_INTERVAL_S:-3}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
       INFERENCE_TIMEOUT_S: ${INFERENCE_TIMEOUT_S:-10}
       SEED_CSV_PATH: /app/seed/used_filtered.csv
       SEED_FALLBACK_CSV_PATH: /app/dataset.csv
     volumes:
-      - ./artifacts/models/xgboost/${MODEL_VERSION:-xgb-v1}:/app/artifacts:ro
+      - ./artifacts/models/xgboost:/app/model_artifacts:ro
       - ./data/processed:/app/seed:ro
       - ./dataset.csv:/app/dataset.csv:ro
+      - ./ml/scripts:/app/ml/scripts:ro
+      - ${DATASET_SNAPSHOT_HOST_DIR:-./data/snapshots}:${DATASET_SNAPSHOT_DIR:-/app/snapshots}
     depends_on:
       postgres:
         condition: service_healthy
+
+  training_worker:
+    build: ./backend
+    command: ["python", "-m", "app.training_worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://app@postgres:5432/carprice}
+      DATASET_SNAPSHOT_DIR: ${DATASET_SNAPSHOT_DIR:-/app/snapshots}
+      DATASET_PATH: /app/dataset.csv
+      ARTIFACT_ROOT: /app/model_artifacts
+      TRAINING_SCRIPT_PATH: /app/ml/scripts/train_baseline.py
+      RANDOM_SEED: ${RANDOM_SEED:-42}
+      MIN_MODEL_R2: ${MIN_MODEL_R2:-0.93}
+      MAX_MODEL_MAPE: ${MAX_MODEL_MAPE:-9}
+      TRAINING_TIMEOUT_S: ${TRAINING_TIMEOUT_S:-3600}
+      TRAINING_POLL_INTERVAL_S: ${TRAINING_POLL_INTERVAL_S:-3}
+    volumes:
+      - ./artifacts/models/xgboost:/app/model_artifacts
+      - ./artifacts/models/xgboost/xgb-v1:/app/model_artifacts/xgb-v1:ro
+      - ./dataset.csv:/app/dataset.csv:ro
+      - ./ml/scripts:/app/ml/scripts:ro
+      - ${DATASET_SNAPSHOT_HOST_DIR:-./data/snapshots}:${DATASET_SNAPSHOT_DIR:-/app/snapshots}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
 
   frontend:
     build: ./frontend

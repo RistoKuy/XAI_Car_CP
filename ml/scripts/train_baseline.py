@@ -1,5 +1,6 @@
 # Latih model baseline XGBoost untuk prediksi harga mobil bekas dan simpan artifact per versi.
 import json
+import hashlib
 import os
 import sys
 
@@ -21,6 +22,9 @@ DATASET_PATH = os.getenv("DATASET_PATH", "./dataset.csv")
 ARTIFACT_ROOT = os.getenv("ARTIFACT_ROOT", "./artifacts/models/xgboost")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "xgb-v1")
 SEED = int(os.getenv("RANDOM_SEED", "42"))
+DATASET_REVISION = os.getenv("DATASET_REVISION")
+ETL_JOB_ID = os.getenv("ETL_JOB_ID")
+DATASET_SHA256 = hashlib.sha256(Path(DATASET_PATH).read_bytes()).hexdigest()
 
 NUM = ["year", "km_1"]
 CATEGORICAL = ["brand", "machine_type", "location", "brand_type"]
@@ -54,7 +58,7 @@ print(f"MAE={mae:,.0f} RMSE={rmse:,.0f} MAPE={mape:.2f}% R2={r2:.4f}")
 
 # Simpan seluruh artifact model, preprocessor, skema fitur, metrik, dan konfigurasi per versi.
 out = f"{ARTIFACT_ROOT}/{MODEL_VERSION}"
-os.makedirs(out, exist_ok=True)
+os.makedirs(out, exist_ok=False)
 pipe.named_steps["model"].get_booster().save_model(f"{out}/model.json")
 joblib.dump(pipe.named_steps["pre"], f"{out}/preprocessing.joblib")
 json.dump({"features": FEATURES, "categorical_features": CATEGORICAL, "target": "price",
@@ -63,6 +67,9 @@ json.dump({"features": FEATURES, "categorical_features": CATEGORICAL, "target": 
 json.dump({"test": {"mae": mae, "rmse": rmse, "mape": mape, "r2": r2, "n_test": len(X_test)}},
           open(f"{out}/metrics.json", "w"), indent=2)
 json.dump({"model_version": MODEL_VERSION, "seed": SEED, "dataset": DATASET_PATH,
+           "dataset_sha256": DATASET_SHA256,
+           "dataset_revision": int(DATASET_REVISION) if DATASET_REVISION else None,
+           "etl_job_id": ETL_JOB_ID,
            "params": model.get_params(), "enable_categorical": True,
            "filters": ["Bekas", "Used"]},
           open(f"{out}/training_config.json", "w"), indent=2)

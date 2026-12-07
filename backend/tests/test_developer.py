@@ -2,7 +2,7 @@ import io
 
 import pytest
 
-from app.db.models import EtlJob, Listing
+from app.db.models import EtlJob, Listing, TrainingJob
 from app.db.session import SessionLocal
 
 
@@ -16,6 +16,7 @@ def _clean():
 def _wipe():
     db = SessionLocal()
     db.query(Listing).delete()
+    db.query(TrainingJob).delete()
     db.query(EtlJob).delete()
     db.commit()
     db.close()
@@ -44,6 +45,11 @@ def test_etl_jobs_and_dataset_detail(client):
     jobs = client.get("/api/v1/etl/jobs").json()["jobs"]
     assert len(jobs) >= 1
     assert jobs[0]["mode"] == "append"
+    assert jobs[0]["training_status"] == "PENDING"
+    assert jobs[0]["model_version"] == "xgb-v2"
+    training = client.get("/api/v1/training/jobs").json()["jobs"]
+    assert training[0]["model_version"] == "xgb-v2"
+    assert training[0]["status"] == "PENDING"
     ds_id = client.get("/api/v1/datasets").json()["datasets"][0]["dataset_id"]
     d = client.get(f"/api/v1/datasets/{ds_id}")
     assert d.status_code == 200, d.text

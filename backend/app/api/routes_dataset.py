@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 import uuid as uuid_lib
 
 from app.core.config import get_settings
-from app.db.models import Dataset, EtlJob
+from app.db.models import Dataset, EtlJob, TrainingJob
 from app.db.session import get_db
 from app.services import etl_service
 router = APIRouter()
@@ -44,13 +44,19 @@ def list_datasets(db: Session = Depends(get_db)):
     for ds in db.query(Dataset).order_by(Dataset.created_at.desc()).all():
         jobs = db.query(EtlJob).filter(EtlJob.dataset_id == ds.id).order_by(
             EtlJob.started_at.desc()).limit(5).all()
+        recent_jobs = []
+        for job in jobs:
+            training = db.query(TrainingJob).filter(TrainingJob.etl_job_id == job.id).first()
+            recent_jobs.append({"etl_job_id": str(job.id), "mode": job.mode, "status": job.status,
+                                "filename": job.filename, "total_rows": job.total_rows,
+                                "valid_rows": job.valid_rows, "rejected_rows": job.rejected_rows,
+                                "training_status": training.status if training else None,
+                                "model_version": training.model_version if training else None,
+                                "training_error": training.error_message if training else None})
         out.append({"dataset_id": str(ds.id), "name": ds.name, "version": ds.version,
                     "status": ds.status or "READY", "total_listings": _count_for(db, ds.id),
                     "valid_rows": ds.valid_rows or 0, "rejected_rows": ds.rejected_rows or 0,
-                    "recent_jobs": [{"etl_job_id": str(j.id), "mode": j.mode, "status": j.status,
-                                     "filename": j.filename, "total_rows": j.total_rows,
-                                     "valid_rows": j.valid_rows, "rejected_rows": j.rejected_rows}
-                                    for j in jobs]})
+                    "recent_jobs": recent_jobs})
     return {"datasets": out}
 
 
@@ -62,13 +68,20 @@ def dataset_detail(dataset_id: uuid_lib.UUID, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="dataset not found")
     jobs = db.query(EtlJob).filter(EtlJob.dataset_id == ds.id).order_by(
         EtlJob.started_at.desc()).limit(20).all()
+    job_details = []
+    for job in jobs:
+        training = db.query(TrainingJob).filter(TrainingJob.etl_job_id == job.id).first()
+        job_details.append({"etl_job_id": str(job.id), "mode": job.mode, "status": job.status,
+                            "filename": job.filename, "total_rows": job.total_rows,
+                            "valid_rows": job.valid_rows, "rejected_rows": job.rejected_rows,
+                            "training_status": training.status if training else None,
+                            "model_version": training.model_version if training else None,
+                            "training_error": training.error_message if training else None,
+                            "started_at": job.started_at})
     return {"dataset_id": str(ds.id), "name": ds.name, "source": ds.source, "version": ds.version,
             "status": ds.status or "READY", "total_listings": _count_for(db, ds.id),
             "valid_rows": ds.valid_rows or 0, "rejected_rows": ds.rejected_rows or 0,
-            "jobs": [{"etl_job_id": str(j.id), "mode": j.mode, "status": j.status,
-                      "filename": j.filename, "total_rows": j.total_rows,
-                      "valid_rows": j.valid_rows, "rejected_rows": j.rejected_rows,
-                      "started_at": j.started_at} for j in jobs]}
+            "jobs": job_details}
 
 
 def _count_for(db: Session, dataset_id) -> int:

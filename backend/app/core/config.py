@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     MAX_KM: int = 1000000
     DATASET_NAME: str = "carprice-used"
     DATASET_SOURCE: str = "dataset.csv"
+    DATASET_SNAPSHOT_DIR: str
+    DATASET_PATH: str
+    ARTIFACT_ROOT: str
+    TRAINING_SCRIPT_PATH: str
+    RANDOM_SEED: int
+    MIN_MODEL_R2: float
+    MAX_MODEL_MAPE: float
+    TRAINING_TIMEOUT_S: int
+    TRAINING_POLL_INTERVAL_S: int
     SEED_ON_STARTUP: bool = True
     SEED_CSV_PATH: str = "./data/processed/used_filtered.csv"
     SEED_FALLBACK_CSV_PATH: str = "/app/dataset.csv"

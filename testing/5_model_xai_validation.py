@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # Suite 5: Validasi Model dan XAI (Artifact, Reproduksibilitas, dan Additivitas).
 import json
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DATASET_PATH = REPO_ROOT / "dataset.csv"
 ARTIFACT_DIR = REPO_ROOT / "artifacts" / "models" / "xgboost" / "xgb-v1"
 
 def test_5_1_artifact_contract():
@@ -21,6 +23,10 @@ def test_5_1_artifact_contract():
 
     with open(ARTIFACT_DIR / "metrics.json", "r") as fp:
         m = json.load(fp)
+    with open(ARTIFACT_DIR / "training_config.json", "r") as fp:
+        training_config = json.load(fp)
+    dataset_hash = hashlib.sha256(DATASET_PATH.read_bytes()).hexdigest()
+    assert training_config.get("dataset_sha256") == dataset_hash, "Hash dataset baseline tidak cocok"
     test_metrics = m.get("test", {})
     assert test_metrics.get("r2", 0) >= 0.93, f"R² baseline harus >= 0.93, didapat {test_metrics.get('r2')}"
     assert test_metrics.get("mape", 100) <= 9.0, f"MAPE baseline harus <= 9%, didapat {test_metrics.get('mape')}%"

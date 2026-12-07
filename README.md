@@ -15,7 +15,7 @@ Dokumentasi ini disusun dalam 7 fase pengembangan. Urutan fase = urutan baca.
 | Fase | Cakupan dokumentasi |
 |---|---|
 | [Fase 1: Analisis Kebutuhan](#fase-1-analisis-kebutuhan) | Prinsip estimasi + SHAP, dua aktor, use-case UC1-UC7, batas scope |
-| [Fase 2: Perancangan Sistem](#fase-2-perancangan-sistem) | Arsitektur layered, kontrak API `/api/v1`, ERD 6 tabel, topologi Nginx dua port |
+| [Fase 2: Perancangan Sistem](#fase-2-perancangan-sistem) | Arsitektur layered, kontrak API `/api/v1`, ERD 8 tabel, topologi Nginx dua port |
 | [Fase 3: Persiapan Data dan Machine Learning](#fase-3-persiapan-data-dan-machine-learning) | Dataset 22.679 baris, filter Bekas/Used, pipeline native categorical, artifact `xgb-v1` |
 | [Fase 4: Implementasi Sistem](#fase-4-implementasi-sistem) | Backend FastAPI, dua portal ReactJS, PostgreSQL + seed, struktur repo |
 | [Fase 5: Integrasi dan Pengujian](#fase-5-integrasi-dan-pengujian) | 5 suite `testing/`, metode eksekusi, matriks XAI, kriteria penerimaan |
@@ -80,9 +80,10 @@ flowchart LR
     D --> UC7
 ```
 
-Di luar scope CP: benchmarking multi-model (RF/LightGBM), LIME, auto-retraining
-MLOps, deteksi drift, rekomendasi MCDM, scraping real-time, auth kompleks,
-auto-deploy model setelah training, code editor/eksekusi arbitrary code dari portal.
+Di luar scope CP: benchmarking multi-model (RF/LightGBM), LIME,
+deteksi drift, rekomendasi MCDM, scraping real-time, auth kompleks,
+auto-deploy eksternal model, code editor/eksekusi arbitrary code dari portal.
+Retraining otomatis lokal berjalan hanya setelah Update atau Replace ETL berhasil.
 
 ## Fase 2: Perancangan Sistem
 
@@ -160,6 +161,7 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
 |    - ModelManager: Singleton in-memory loader untuk XGBoost artifact & preprocessor|
 |    - PredictionService: Pipeline orkestrator (Input -> Preprocess -> Predict -> XAI)|
 |    - ETLService: Streaming chunk parser CSV, data validator, batch DB ingestion   |
+|    - TrainingWorker: Memproses snapshot ETL dan mempromosikan kandidat tervalidasi|
 |    - StatsService: Agregasi analitik data listing mobil bekas untuk dashboard     |
 +-----------------------------------------------------------------------------------+
                          |                                   |
@@ -171,7 +173,7 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
 |    - Native XGBoost Booster Runtime  |  |    - ModelRepository: versions & metrics|
 |    - In-Engine Tree SHAP Explainer   |  |    - PredictionRepository: JSONB audit  |
 |      (pred_contribs=True, no SHAP lib|  |    - SQLAlchemy ORM 2.0 Engine          |
-|       required at inference runtime) |  |    - PostgreSQL 16 (6 relational tables)|
+|       required at inference runtime) |  |    - PostgreSQL 16 (8 relational tables)|
 +--------------------------------------+  +-----------------------------------------+
 ```
 
@@ -196,12 +198,13 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
   - `routes_etl.py`: Riwayat audit ETL (`GET /etl/jobs`), hanya via port 8081.
   - `routes_developer.py`: Ringkasan diagnostik (`GET /developer/overview`), hanya via port 8081.
   - `routes_stats.py`: Statistik listing (`GET /stats/dataset`) dan kecocokan merek/tipe (`GET /brand-types/compatibility`).
-- **Schema Contracts (`backend/app/schemas/`)**: Pydantic models mendefinisikan validasi batas ketat (`1930 <= year <= 2026`, `km >= 0`, `price >= 0`) dan serialisasi JSON terstruktur.
+- **Schema Contracts (`backend/app/schemas/`)**: Pydantic models mendefinisikan validasi batas ketat (`1930 <= year <= 2026`, `km >= 0`, `price > 0`) dan serialisasi JSON terstruktur.
 
 #### 4. Lapisan Domain & Service (`backend/app/services/`)
 - **`ModelManager` (`model_manager.py`)**: Singleton in-memory cache untuk artefak model XGBoost. Membaca file `model.json`, `preprocessing.joblib`, dan skema fitur sekali saat startup. Tidak melakukan disk I/O ulang saat melayani request inferensi.
 - **`PredictionService` (`prediction_service.py`)**: Mengorkestrasi alur inferensi: memvalidasi fallback kilometer (`km_1` atau `km_2`), mentransformasi input ke format DataFrame berkategori native, memanggil XGBoost Booster untuk memprediksi harga, mengekstrak penjelasan pohon native, memetakan kembali kontribusi ke 6 fitur semantik, dan menyimpan log prediksi ke database secara best-effort tanpa menghambat respons pengguna.
 - **`ETLService` (`etl_service.py`)**: Mengimplementasikan pemrosesan streaming batch untuk file CSV multipart tanpa memuat seluruh file ke RAM. Melakukan validasi header wajib, sanitasi batas numerik/kategorikal, pemfilteran listing `Bekas`/`Used`, serta mendukung mode ingestion `update` (append) dan `replace` (pengosongan data lama dataset lalu pengisian baru).
+- **`training_worker` (`training_worker.py`)**: Memproses job training di luar request upload, melatih dari snapshot revisi ETL, memeriksa artifact dan quality gate, menolak promosi kandidat dari revisi usang, lalu mencatat aktivasi model.
 - **`StatsService` (`stats_service.py`)**: Menghitung analitik teragregasi langsung dari tabel listing database (total unit, mean/median/min/max harga, distribusi transmisi, ranking merek, dan sebaran tahunan).
 
 #### 5. Lapisan Machine Learning & XAI (`backend/app/ml/`, `artifacts/models/`)
@@ -215,7 +218,7 @@ Codebase dirancang dengan arsitektur berlapis (*layered architecture*) yang memi
   - `ModelRepository`: Pengambilan metadata versi model aktif dan metrik evaluasi per split.
   - `PredictionRepository`: Penyimpanan log inferensi dan riwayat prediksi dengan field `input_payload` dan `shap_payload` berbasis JSONB untuk kemudahan audit trail.
 - **Database Engine & ORM**: Berbasis SQLAlchemy 2.0 dengan driver `psycopg` (PostgreSQL 16) menggunakan connection pooling dan session lifecycle `get_db()`.
-- **Relational ERD Tables**: Terdiri dari 6 tabel: `datasets`, `etl_jobs`, `listings`, `model_versions`, `model_metrics`, dan `predictions`.
+- **Relational ERD Tables**: Terdiri dari 8 tabel: `datasets`, `etl_jobs`, `listings`, `model_versions`, `model_metrics`, `predictions`, `training_jobs`, dan `model_activations`.
 
 #### 7. Pipeline ML Offline & Reproducibility (`ml/scripts/`)
 - **`profile_dataset.py`**: Skrip CLI untuk memprofiling dataset mentah `dataset.csv`, menganalisis korelasi redundansi `KM_1` dan `KM_2`, memfilter baris listing `Bekas` dan `Used` (21.553 baris), dan mengekspor dataset bersih ke `data/processed/`.
@@ -305,12 +308,13 @@ backend -> artifact model (bind-mount read-only)
 Inspeksi basis data dilakukan lewat CLI:
 `docker compose exec postgres psql -U app -d carprice`.
 
-| Service  | Image / Build        | Akses host                        | Peran                                   |
-|----------|----------------------|-----------------------------------|-----------------------------------------|
-| nginx    | `nginx:alpine`       | `:80` publik, `:8081` loopback    | Reverse proxy dua port                  |
-| frontend | build `./frontend`   | via nginx (`:80`/`:8081` internal)| Dua entry: `index.html` + `developer.html` |
-| backend  | build `./backend`    | via nginx                         | FastAPI + XGBoost + SHAP + ETL          |
-| postgres | `postgres:16-alpine` | -                                 | Database + metadata + log               |
+| Service | Image / Build | Akses host | Peran |
+|---|---|---|---|
+| nginx | `nginx:alpine` | `:80` publik, `:8081` loopback | Reverse proxy dua port |
+| frontend | build `./frontend` | via nginx (`:80`/`:8081` internal) | Dua entry: `index.html` + `developer.html` |
+| backend | build `./backend` | via nginx | FastAPI + XGBoost + SHAP + ETL |
+| training_worker | build `./backend` | jaringan internal | Retraining kandidat dari snapshot ETL |
+| postgres | `postgres:16-alpine` | jaringan internal | Database + metadata + log |
 
 ## Fase 3: Persiapan Data dan Machine Learning
 
@@ -362,12 +366,22 @@ Model aktif `xgb-v1` (`artifacts/models/xgboost/xgb-v1/`), metrik test:
 Konvensi artifact per versi (`model.json`, `preprocessing.joblib`,
 `feature_schema.json`, `metrics.json`, `training_config.json`, `shap_config.json`):
 satu `model_version` mengikat model + preprocessing + skema + metrik + konfigurasi
-SHAP, sehingga inference selalu reproducible. Training bersifat offline/manual:
+SHAP, sehingga inference selalu reproducible. Pembuatan baseline `xgb-v1`
+tetap manual. Setelah Update atau Replace ETL berhasil, backend menyimpan
+snapshot revisi dataset dan antrean training untuk versi berikutnya (`xgb-v2`,
+`xgb-v3`, dan seterusnya):
 
 ```bash
 python ml/scripts/profile_dataset.py   # profiling + filter -> data/processed/
 python ml/scripts/train_baseline.py    # latih + evaluasi + simpan artifact
 ```
+
+Worker memproses antrean di luar request upload. Kandidat hanya dipromosikan
+setelah enam artifact lolos validasi, metrik memenuhi `MIN_MODEL_R2` dan
+`MAX_MODEL_MAPE`, serta revisi dataset masih terbaru. Kegagalan menjaga model
+aktif sebelumnya. Rollback mengaktifkan baseline `xgb-v1` bila artifact dan hash
+`dataset.csv` cocok; jika tidak, worker membangun baseline dari `DATASET_PATH`
+ke versi baru tanpa menimpa artifact lama.
 
 Penjelasan lokal memakai kontribusi pohon native XGBoost
 (`Booster.predict(pred_contribs=True)`), diagregasi kembali ke 6 fitur asli.
@@ -394,7 +408,9 @@ dataset + versi model + metrik. Kode:
 | POST | `/datasets/upload` | Upload CSV multipart (`file` + `mode` update/replace), port 8081 saja |
 | GET | `/datasets` | Daftar dataset + 5 ETL job terakhir per dataset (port 8081 saja) |
 | GET | `/datasets/{id}` | Detail dataset + 20 riwayat ETL (port 8081 saja) |
-| GET | `/etl/jobs` | Riwayat ETL job (`?limit`, default 20), port 8081 saja |
+| GET | `/etl/jobs` | Riwayat ETL job (`?limit`, default 20), termasuk status training, port 8081 saja |
+| GET | `/training/jobs` | Status antrean training, port 8081 saja |
+| POST | `/models/rollback` | Aktifkan baseline tervalidasi atau antrekan rebuild dari dataset default, port 8081 saja |
 | GET | `/developer/overview` | Agregat backend + database + dataset/model aktif + ETL readiness, port 8081 saja |
 | GET | `/stats/dataset` | Statistik database listings (total, harga, tahun, km, merek, lokasi, histogram; filter opsional `brand`, `location`, `machine_type`, `year_min`, `year_max`) |
 | GET | `/brand-types/compatibility?brand=...&brand_type=...` | Response `{is_known, matches_brand}` dari pasangan listing unik; publik. Tipe lengkap atau awalan pada batas kata dikenali setelah normalisasi huruf, spasi, dan tanda baca. Prefiks merek pada input tipe dihapus sebelum pencocokan; tipe asing tetap diizinkan |
@@ -428,8 +444,11 @@ misalnya `Honda City` menjadi `City`. Pemeriksaan hanya memakai `brand` dan
 `brand_type`, bukan transmisi, lokasi, tahun, atau kilometer. Jika endpoint
 validasi gagal, form tidak mengirim prediksi. Endpoint `POST /predictions` tetap
 menerima kategori asing.
-Training tidak diekspos sebagai endpoint (offline via `ml/scripts/`, tanpa
-auto-retraining dan tanpa auto-deploy).
+Training kandidat berjalan di service `training_worker`, bukan di request
+upload. Setiap Update atau Replace yang berhasil membuat satu snapshot dan satu
+job dengan versi model berikutnya. Job gagal tetap memakai nomor versi yang
+telah dicadangkan. API admin menyediakan status job dan aksi rollback melalui
+port developer 8081.
 
 ### Developer Portal
 
@@ -439,9 +458,9 @@ shell gelap + badge DEV, 6 modul dengan navigasi sendiri:
 | Modul | Rute | Fungsi |
 |---|---|---|
 | Business/System Overview | `#/developer` | Status backend, database, dataset/model aktif, ETL readiness |
-| Dataset Management | `#/developer/datasets` | Upload CSV + pilihan **Update** (tambah) / **Replace** (ganti semua + warning), daftar dataset |
+| Dataset Management | `#/developer/datasets` | Upload CSV + pilihan **Update** (tambah) / **Replace** (ganti semua + warning), daftar dataset, status training |
 | ETL Management | `#/developer/etl` | Tabel riwayat job: file, mode, status, total/valid/ditolak |
-| Model Management | `#/developer/models` | Versi model, badge ACTIVE, metrik MAE/RMSE/MAPE/R2 per split |
+| Model Management | `#/developer/models` | Versi model, status training, metrik per split, rollback ke baseline |
 | Prediction Playground | `#/developer/playground` | Uji prediksi + SHAP memakai komponen yang sama dengan User Portal |
 | API Explorer | `#/developer/api` | Katalog endpoint + tombol ke Swagger UI (`/docs`, same-origin) |
 
@@ -475,11 +494,13 @@ same-origin `/api/v1`. Bundle user tidak memuat rute/navigasi developer.
 
 ### Database (PostgreSQL)
 
-Enam tabel sesuai ERD: `datasets` (metadata + status + counter valid/ditolak),
+Delapan tabel: `datasets` (metadata + status + counter valid/ditolak),
 `etl_jobs` (riwayat eksekusi ETL: mode, file, total/valid/ditolak, status),
 `listings` (observasi mobil bekas), `model_versions` (mini model registry, satu
 baris aktif), `model_metrics` (metrik per split: test/validation), `predictions`
-(`input_payload` + `shap_payload` sebagai JSONB untuk audit trail).
+(`input_payload` + `shap_payload` sebagai JSONB untuk audit trail),
+`training_jobs` (sumber, revisi, versi, status, dan error training), dan
+`model_activations` (versi sebelumnya/baru, hash dataset, alasan, waktu).
 
 Seed metadata otomatis saat backend start. Tabel `listings` ikut di-seed otomatis
 bila kosong dan file CSV tersedia (`SEED_CSV_PATH`, di compose ter-mount dari
@@ -511,6 +532,7 @@ frontend/                  # ReactJS, dua entry: index.html (user) + developer.h
 backend/                   # FastAPI (app/api, core, db, repositories, schemas, services)
   app/api/                 # routes_health/prediction/model/dataset/etl/developer/stats
   app/services/            # prediction_service, model_manager, stats_service, etl_service
+  app/training_worker.py   # worker antrean training dan promosi model
 testing/                   # 5 skrip pengujian flat (run_all.py + 1..5, tanpa subdirektori)
   run_all.py               # master orchestrator
   1_data_validation.py     # Suite 1
@@ -521,6 +543,7 @@ testing/                   # 5 skrip pengujian flat (run_all.py + 1..5, tanpa su
 requirements-test.txt      # dependensi Python untuk pengujian
 ml/scripts/                # profile_dataset, train_baseline, seed_db
 data/processed/            # hasil filter (regenerable, di-ignore git)
+data/snapshots/            # snapshot dataset ETL untuk job training
 artifacts/models/          # artifact versioned xgb-v1
 infra/nginx/               # reverse proxy dua port (80 publik + 8081 loopback)
 docs/figures/              # aset gambar laporan: bab4/*.png (diagram) + views/**/*.jpeg
@@ -550,13 +573,13 @@ testing/
 - Menguji aturan penolakan data ETL (`REQUIRED` headers, tahun di luar batas, KM negatif/ekstrem, harga negatif, kategori kosong/whitespace).
 
 ### Suite 2: Unit Testing (`testing/2_unit_testing.py`)
-- Menjalankan 20 unit test backend Pytest pada `backend/tests` (SQLite): healthcheck, validasi request Pydantic, transformasi kategorikal, endpoint predictions roundtrip, dataset detail, stats aggregations, dan kecocokan merek/tipe.
+- Menjalankan 31 unit test backend Pytest pada `backend/tests` (SQLite): healthcheck, validasi request Pydantic, transformasi kategorikal, prediksi, dataset dan ETL, snapshot revisi, worker training, promosi kandidat, serta rollback.
 - Menjalankan kompilasi statis `compileall` dan verifikasi `git diff --check`.
 - Menguji fungsionalitas pemformatan mata uang Rupiah pada `frontend/src/utils/formatCurrency.js`.
 
 ### Suite 3: Integration Testing (`testing/3_integration_testing.py`)
 - Menguji integrasi REST API di kedua port: API user dan `/brand-types/compatibility` tersedia di port 80; pemeriksaan API membuktikan `Datsun + Honda City` mismatch; `GET /predictions/{id}` dan endpoint administratif hanya tersedia di port 8081.
-- Menguji upload CSV: port 80 menolak upload dengan 404, port 8081 menerima upload valid, dan data dengan mode/header/listing tidak valid ditolak dengan 400.
+- Menguji upload CSV: port 80 menolak upload dengan 404, port 8081 menerima upload valid, dan data dengan mode/header/listing tidak valid ditolak dengan 400. Upload Update/Replace yang sukses menyimpan snapshot dan antrean versi training berikutnya.
 - Memverifikasi isolasi Nginx: port 80 memblokir halaman/aset developer dan API administratif (HTTP 404); port 8081 loopback menyediakan API developer serta Swagger UI dan memblokir index publik (HTTP 404).
 
 ### Suite 4: Functional Testing (`testing/4_functional_testing.py`)
@@ -580,7 +603,7 @@ testing/
 Pre-task: `git log -n 10 --oneline`, `git status --short`, `git diff --check`; baca `AGENTS.md`, `README.md`, `.env.example`, header `dataset.csv`. Petakan stack `backend/app/{api,core,db,ml,repositories,schemas,services}`, `ml/scripts/`, `frontend/src/`, `artifacts/models/xgboost/xgb-v1/`, `testing/`. Jangan `git commit` tanpa approval; jangan timpa `artifacts/.../xgb-v1/` (retrain uji pakai `ARTIFACT_ROOT` temp); env kunci `MIN_YEAR=1930,MAX_YEAR=2026,MAX_KM=1000000,INFERENCE_TIMEOUT_S=10,RANDOM_SEED=42`.
 
 - **Suite 1 — Data Validation**: `python ml/scripts/profile_dataset.py` harus menghasilkan `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553` (`Baru=1126` dibuang), korelasi `KM_1-KM_2 ~0.999` (pakai `km_1`), `brand~51, brand_type~2002, location~22`, `year 1975-2025`. Quality check independen: duplikat=0, `price<=0`=0, year/km di luar batas=0, kolom teks mentah tidak jadi fitur. Aturan ETL (`etl_service.py:11-55`): tolak header hilang, `listing__type=Baru`, year/km/price invalid, kategori kosong, mode selain update/replace.
-- **Suite 2: Unit Testing**: `cd backend && python -m pytest tests -q` (SQLite isolasi via `conftest.py`). Cakupan: `CategoricalPreprocessor` (kategori asing -> `pd.NA`), `ModelManager.predict_row` (6 fitur, sort `abs(shap)`), `PredictionService` (fallback `km_1 ?? km_2`, `price=max(0,round)`, log best-effort), skema Pydantic (`year`/`km` invalid -> 422, `km_1=km_2=None` -> 422, `extra=forbid`), `normalize_mode`/`_parse_row`, repository roundtrip, kecocokan merek/tipe untuk model dikenal dan asing, `formatCurrency.js`. Verifikasi statis `compileall` + `git diff --check` bersih.
+- **Suite 2: Unit Testing**: `cd backend && python -m pytest tests -q` (SQLite isolasi via `conftest.py`). Cakupan meliputi preprocessing, prediksi + SHAP, validasi skema, ETL, snapshot Update/Replace, penolakan job untuk upload invalid, status job, worker recovery, quality gate, revisi usang, pemakaian nomor versi, promosi model, rollback baseline, hash dataset, dan kecocokan merek/tipe.
 - **Suite 3: Integration Testing**: payload kanonis `{"brand":"Honda","brand_type":"City 1.5 E Sedan","machine_type":"Automatic","location":"DKI Jakarta","year":2021,"km_1":45000,"km_2":45000}`. `GET /health` -> 200 (`xgb-v1`) / 503 bila model belum load; `/brand-types/compatibility` memeriksa pasangan yang tercatat di port publik; `POST /predictions` -> 200 (6 fitur, `currency=IDR`); detail `/predictions/{id}` -> 404 di port 80 dan roundtrip 200 di port 8081; `/datasets`, `/etl/jobs`, `/developer/overview`, dan `/models` hanya tersedia di port 8081; `/models/active` dan `/stats/dataset` tetap publik. Upload dataset publik -> 404; ETL `update` via port 8081 -> `append valid_rows=2`, `replace` -> `replaced=true`; header/mode/tipe salah dan semua-`Baru` -> 400; kategori asing -> 200, tipe/numerik salah -> 422. Docker E2E: `compose config/up/ps`, curl health/predict/overview, postgres privat, artifact read-only, `model_version` tertelusur ke baris `predictions`.
 - **Suite 4: Functional Testing**: `npm run build` dua entry terisolasi (`developer-*.js` tidak bocor ke bundle publik), audit 0 emoji + tanpa hardcode di `frontend/src/`, dan pemetaan UC1-UC7 ke route serta modul. Playwright menjalankan User Portal dan Developer Portal: validasi form, fallback `km_2`, prediksi + enam fitur SHAP, reset, mismatch tanpa POST, prefiks merek, tipe asing, error jaringan, dashboard data, overview/model/ETL/upload invalid/playground/Swagger, shell 390px dan 768px, keyboard-only, target sentuh, struktur aksesibilitas, serta kontras WCAG AA terang dan gelap.
 - **Suite 5 — Model & XAI Validation**: kontrak 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`. Retrain uji seed 42 ke dir temp: gate `R2>=0.93, MAPE<=9%`, toleransi ±10%. XAI via `predict_row` pada 5 skenario (tipikal, km ekstrem, tahun 1975, kategori asing, fallback km): 6 fitur, `base>0`, `price>=0`, additivitas `|base+sum(shap)-price|<=Rp1.000`, deterministik, latensi < `INFERENCE_TIMEOUT_S`. SHAP global opsional (`TreeExplainer` 200 baris -> shape `(200,6)`; skip di Python 3.13 = skipped bukan fail).
@@ -646,6 +669,42 @@ $env:E2E_DEV_BASE_URL = "http://localhost:8081"
 
 Integritas data: jumlah listing tetap 21.557 sebelum dan sesudah Suite 4. Upload CSV invalid dijalankan pada mode Update, backend mengembalikan 400 dan melakukan rollback, sehingga jumlah ETL job tidak berubah (2 job). Token `--on-accent` berasal dari temuan audit 4.9 pada tema gelap.
 
+### Verifikasi retraining otomatis dan rollback, 7 Des 2026
+
+Lingkungan: Windows, Python 3.11.15, npm 11.21.3. Docker Compose tervalidasi,
+tetapi stack yang sedang berjalan berasal dari checkout lain dan tidak dibangun
+ulang untuk pengujian ini.
+
+| Suite / pemeriksaan | Status | Perintah | Bukti |
+|---|:---:|---|---|
+| Suite 1, data | BLOCKED | `python testing\1_data_validation.py` | Runner mencari `dataset.csv` satu direktori di atas checkout. Pemeriksaan langsung lulus: 22.679 baris, 14 kolom, 0 missing, 21.553 Bekas/Used, 1.126 Baru, korelasi 0,998979, 0 duplikat, 0 harga invalid |
+| Suite 2, backend | PASS | `python -m pytest tests -q` dari `backend/` | 31 passed, 1 peringatan deprecation, 10,61 detik |
+| Suite 3, integration | NOT RUN | Docker E2E tidak dijalankan | Compose memakai container dari checkout lain, bukan perubahan worktree ini |
+| Suite 4, frontend | PARTIAL PASS | `npm run build`; Playwright Chromium sementara dengan API mock | Loading/empty, upload Update/Replace, refresh status, rollback, validasi keyboard, cursor; lima lebar layar tanpa overflow dan 0 warning/error console |
+| Suite 5, model/XAI | PARTIAL | `python testing\5_model_xai_validation.py` | Artifact check 5.1 lulus. Runner berhenti di 5.2 karena container lama tidak memiliki `/app/ml_scripts/train_baseline.py`; 5.3 tidak dijalankan |
+| Training sementara | PASS | `python ml/scripts/train_baseline.py` dengan `ARTIFACT_ROOT` sementara, `MODEL_VERSION=xgb-verify-temp`, `RANDOM_SEED=42` | 6 artifact, `R2=0,9371`, `MAPE=8,40%`, Tree SHAP `(200, 6)`, hash `model.json` xgb-v1 tidak berubah |
+| Compose config | PASS | `docker compose config -q` | File Compose tervalidasi |
+
+Suite Playwright memakai Vite pada `127.0.0.1:5174` dengan respons API mock,
+bukan backend live. Karena itu hasil ini memverifikasi alur antarmuka, bukan
+integrasi Docker ETL ke worker. Tidak ada perubahan pada bagian BAB III sampai
+BAB V.
+
+### Pemeriksaan worktree, 7 Des 2026
+
+Lingkungan: Windows, Python sistem 3.13.14; `.venv` Python 3.11 tidak tersedia.
+Docker Compose tidak dijalankan untuk E2E.
+
+| Suite / pemeriksaan | Status | Perintah | Bukti |
+|---|:---:|---|---|
+| Suite 1, data | NOT RUN | `python testing\1_data_validation.py` | Tidak dijalankan |
+| Suite 2, backend | PASS | `python -m pytest tests -q` dari `backend/` | 31 passed, 1 deprecation warning, 10,73 detik |
+| Suite 3, integration | NOT RUN | Docker E2E | Tidak dijalankan |
+| Suite 4, frontend | PARTIAL PASS | `npm run build` dari `frontend/` | Vite 6.4.3 build lulus dalam 528 ms; Playwright tidak dijalankan |
+| Suite 5, model/XAI | NOT RUN | `python testing\5_model_xai_validation.py` | Tidak dijalankan |
+| Compose config | PASS | `docker compose config -q` | Konfigurasi valid |
+| Diff hygiene | PASS | `git diff --check` | Tidak ada whitespace error |
+
 ### Kriteria penerimaan
 
 - [x] Dataset dimuat dan divalidasi (21.553 Bekas/Used, 0 missing).
@@ -656,12 +715,15 @@ Integritas data: jumlah listing tetap 21.557 sebelum dan sesudah Suite 4. Upload
 - [x] Endpoint prediksi + explanation berjalan.
 - [x] Endpoint dataset/ETL berjalan (upload Update/Replace, validasi skema, filter Bekas/Used).
 - [x] Endpoint model metadata berjalan (active + list + metrik).
+- [x] Upload Update/Replace sukses membuat snapshot dan job training untuk versi berikutnya.
+- [x] Worker memvalidasi kandidat, menjaga model aktif saat gagal, dan mencegah promosi revisi usang.
+- [x] Rollback memeriksa baseline `xgb-v1` dan antrekan rebuild dari `dataset.csv` bila hash atau artifact tidak cocok.
 - [x] Endpoint developer overview berjalan.
 - [x] ReactJS User Portal kirim input, tampilkan harga + SHAP.
 - [x] Developer Portal 6 modul (overview, datasets, ETL, models, playground, API explorer).
 - [x] Developer Portal terisolasi di port loopback, bundle user bersih dari kode developer.
 - [x] PostgreSQL simpan metadata dataset/model, riwayat ETL, + log prediksi.
-- [x] `docker compose up` menjalankan semua service.
+- [ ] Live `docker compose up` dengan `training_worker` belum diverifikasi; konfigurasi Compose lulus validasi.
 - [x] `model_version` tertelusur dari respons prediksi.
 
 ## Fase 6: Deployment
@@ -684,6 +746,9 @@ Variabel utama: `DATABASE_URL`, `POSTGRES_DB/USER/PASSWORD/HOST_AUTH_METHOD`,
 `MODEL_DIR`, `MODEL_VERSION`, `CORS_ORIGINS`, `INFERENCE_TIMEOUT_S`,
 `MAX_UPLOAD_MB`, `DEVELOPER_PORT`, `MIN_YEAR/MAX_YEAR/MAX_KM`, `RANDOM_SEED`,
 `DATASET_PATH`, `DATASET_NAME`, `DATASET_SOURCE`, `ARTIFACT_ROOT`,
+`DATASET_SNAPSHOT_DIR`, `DATASET_SNAPSHOT_HOST_DIR`, `TRAINING_SCRIPT_PATH`,
+`MIN_MODEL_R2`, `MAX_MODEL_MAPE`, `TRAINING_TIMEOUT_S`,
+`TRAINING_POLL_INTERVAL_S`,
 `SEED_ON_STARTUP`, `SEED_CSV_PATH`, `SEED_FALLBACK_CSV_PATH`. Variabel frontend
 (`VITE_API_URL`, `VITE_API_TIMEOUT_MS`, `VITE_USER_PORTAL_URL`) ada di
 `frontend/.env.example`.
@@ -697,6 +762,10 @@ cp .env.example .env          # opsional, default sudah passwordless
 docker compose up -d --build  # bangun + jalankan semua service
 docker compose ps             # pastikan semua Up/healthy
 ```
+
+Pastikan service `training_worker` juga berjalan. Worker menulis artifact versi
+baru ke `ARTIFACT_ROOT`; artifact baseline `xgb-v1` tetap read-only. Periksa
+status dengan `docker compose logs -f training_worker`.
 
 Akses:
 
@@ -751,6 +820,8 @@ Troubleshooting:
 
 - `backend` restart terus: cek `docker compose logs backend`; pastikan folder
   `artifacts/models/xgboost/xgb-v1/` ada (di-mount read-only).
+- `training_worker` gagal memproses antrean: cek `docker compose logs training_worker`,
+  status pada `/api/v1/training/jobs`, hash snapshot, dan ambang quality gate.
 - `postgres` menolak koneksi: tunggu healthcheck (`pg_isready`), cek
   `POSTGRES_HOST_AUTH_METHOD`.
 - Developer Portal tidak bisa diakses dari jaringan lain: memang disengaja
@@ -767,15 +838,17 @@ dan `MODEL_DIR` absolut); frontend `npm install && npm run dev` dari `frontend/`
 ## Fase 7: Pemeliharaan dan Evaluasi
 
 Evaluasi resmi 13 Okt 2026 (commit `e96a380`) memberi verdict **GO**: 6/6 kategori
-pengujian PASS, 0 FAIL — lihat matriks hasil di Fase 5. Pemeliharaan bertumpu pada
-artifact versioned per `model_version`, retraining offline/manual tanpa auto-deploy,
-dan reproducibility seed 42.
+pengujian PASS, 0 FAIL. Verifikasi perubahan retraining pada 7 Des 2026 tercatat
+di Fase 5. Baseline `xgb-v1` dibuat manual; Update atau Replace ETL yang sukses
+memicu job training lokal dan promosi kandidat setelah quality gate. Worker
+menyimpan versi berurutan dan rollback menyediakan jalur kembali ke data default.
 
 ### Keterbatasan
 
-Keterbatasan CP: baseline satu model, lib `shap` tidak bisa build di Python 3.13
-lokal (diverifikasi di image 3.11; inference memakai kontribusi native XGBoost), training
-offline/manual tanpa endpoint, tanpa auth/drift-monitoring. Isolasi Developer
+Keterbatasan CP: hanya satu keluarga model, lib `shap` tidak bisa build di Python
+3.13 lokal (diverifikasi di image 3.11; inference memakai kontribusi native
+XGBoost), dan tidak ada auth atau drift monitoring. Retraining lokal dipicu oleh
+ETL, tetapi tidak mengirim artifact ke layanan eksternal. Isolasi Developer
 Portal mengandalkan bind loopback + split entry (tanpa login); auth penuh
 ditunda ke TA.
 
