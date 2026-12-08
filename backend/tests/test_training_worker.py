@@ -87,6 +87,19 @@ def test_worker_validates_and_promotes_candidate(client, worker_state):
     assert response.json()["model_version"] == "xgb-v2"
 
 
+def test_worker_does_not_promote_a_cancelled_job(worker_state, tmp_path):
+    job_id, _ = worker_state
+    with SessionLocal() as db:
+        db.query(TrainingJob).filter(TrainingJob.id == job_id).update(
+            {TrainingJob.status: "CANCELLED"})
+        db.commit()
+
+    assert training_worker._complete_job(job_id, tmp_path, {}, "a" * 64) is False
+    with SessionLocal() as db:
+        assert db.query(ModelVersion).filter(ModelVersion.version == "xgb-v2").count() == 0
+        assert db.query(TrainingJob).filter(TrainingJob.id == job_id).one().status == "CANCELLED"
+
+
 def test_worker_marks_candidate_stale_without_promoting(worker_state):
     job_id, _ = worker_state
     with SessionLocal() as db:

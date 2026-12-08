@@ -105,7 +105,7 @@ Route handler tidak boleh mengakses database langsung — gunakan service/reposi
 - `POST /predictions` — request `{brand, brand_type, machine_type, location, year, km_1, km_2}`; response `{prediction_id, model_version, predicted_price, currency: "IDR", explanation: {base_value, features: [{feature, value, shap_value}]}}`
 - `GET  /models/active` — metadata model aktif
 - `GET  /training/jobs`: status antrean training, port 8081 saja
-- `POST /models/rollback`: aktivasi baseline tervalidasi atau antrekan rebuild, port 8081 saja
+- `POST /models/rollback`: aktivasi `xgb-v1`, pembatalan job training aktif/menunggu, dan penghapusan artifact versi lain; 409 bila baseline tidak valid, port 8081 saja
 - `GET  /brand-types/compatibility?brand=...&brand_type=...`: status pasangan merek/tipe dari pasangan listing unik; nama tipe lengkap atau awalan pada batas kata dikenali setelah normalisasi huruf, spasi, dan tanda baca. Prefiks merek terdeteksi di awal tipe dihapus sebelum pencocokan, tipe asing tetap lolos ke model
 - `GET  /predictions/{prediction_id}` — detail input + prediction + model version + explanation; hanya melalui port developer 8081
 
@@ -142,7 +142,7 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 - **Repo structure (§21)**: `frontend/`, `backend/app/{api,core,db,ml,repositories,schemas,services}`, `backend/app/training_worker.py`, `testing/{run_all.py,1_data_validation.py,2_unit_testing.py,3_integration_testing.py,4_functional_testing.py,5_model_xai_validation.py}` (flat, tanpa subdirektori), `ml/{notebooks,scripts,experiments}`, `data/{raw,processed,snapshots}`, `artifacts/models/`, `docs/figures/{bab4,views}`, `infra/nginx/`, `docker-compose.yml`, `.env.example`, `requirements-test.txt`.
 - **Implementation order (§22)**: Baseline dan preprocessing `xgb-v1`, lalu backend ETL + training worker + API, Developer Portal, User Portal, dan containerization.
 - **Automatic retraining**: Baseline `xgb-v1` tetap dibuat manual. Setiap Update atau Replace ETL yang sukses membuat snapshot dan satu job training dengan versi berikutnya (`xgb-v2`, `xgb-v3`, dan seterusnya). Worker memeriksa artifact, quality gate, dan revisi dataset sebelum aktivasi. Job gagal atau kandidat usang tidak mengganti model aktif.
-- **Rollback baseline**: `/models/rollback` mengaktifkan `xgb-v1` bila artifact valid dan hash sumber cocok dengan `DATASET_PATH`. Jika tidak, endpoint mengantrekan rebuild dari dataset default ke versi baru tanpa menimpa artifact lama. Rollback mencatat hash dan alasan aktivasi.
+- **Rollback baseline**: `/models/rollback` mengaktifkan `xgb-v1` bila artifact dan quality gate valid, tanpa syarat hash dataset harus cocok dengan `DATASET_PATH`. Rollback membatalkan job training berstatus `PENDING`/`RUNNING`, menghapus direktori artifact `xgb-v*` selain `xgb-v1`, dan mencatat hash sumber serta alasan aktivasi. Metadata model yang masih dirujuk prediction atau riwayat aktivasi dipertahankan agar foreign key dan audit tidak rusak; `/models` hanya menampilkan artifact yang tersedia. Baseline invalid menghasilkan HTTP 409 dan tidak menjadwalkan rebuild.
 - **Footprint memori backend**: `Booster.load_model` dari `model.json` menyisakan sekitar 180 MB halaman heap yang ditahan glibc. `release_freed_memory()` (`backend/app/core/memory.py`) dipanggil di akhir `lifespan` untuk menjalankan `malloc_trim(0)`. RSS idle sekitar 152 MiB, setelah beban sekitar 162 MiB, peak startup sekitar 410 MB sehingga `mem_limit` tidak boleh di bawah 512 MB. Helper bersifat no-op pada libc non-glibc.
 - **ETL upload**: CSV divalidasi dan diproses streaming dengan batch insert. Update/Replace yang sukses menyimpan snapshot immutable per revisi dan membuat `TrainingJob` dalam transaksi ETL yang sama.
 - **Out of scope (§1)**: multi-model benchmarking (RF/LightGBM), LIME, concept/data drift, MCDM/rekomendasi, real-time scraping, authentication/authorization kompleks, dan deploy artifact ke layanan eksternal.
@@ -199,10 +199,11 @@ Metode baku (detail perintah di [README Fase 5](README.md#fase-5-integrasi-dan-p
 
 - **Pre-task wajib**: `git log -n 10 --oneline`, `git status --short`, `git diff --check`; baca `AGENTS.md` + `README.md` + `.env.example` + header `dataset.csv`. Jangan timpa `artifacts/.../xgb-v1/` (retrain uji ke `ARTIFACT_ROOT` temp).
 - **Data Validation** (`testing/1_data_validation.py`): `profile_dataset.py` -> `rows=22679`, 14 kolom, `missing=0`, `Bekas+Used=21553`, korelasi `KM_1-KM_2 ~0.999`; quality check duplikat/batas/teks-baseline; aturan tolak ETL (`etl_service.py:11-55`) untuk header hilang, `Baru`, year/km/price/kategori/mode invalid. `testing/run_all.py` memuat helper laporan dan menjalankan Suite 0-5 berurutan. Setiap suite menulis laporan JSON di `testing/reports/`; runner juga menulis laporan gabungan. Gunakan `TEST_REPORT_DIR` untuk mengganti direktori. Status dan detail kegagalan tetap tersimpan meskipun pemeriksaan sebelumnya gagal.
-- **Backend unit test (Pytest, SQLite)**: `cd backend && python -m pytest tests -q` -> 32 passed pada verifikasi 7 Des 2026; preprocessing, prediction + SHAP, schema validation, ETL snapshots, header wajib, job/version allocation, worker recovery, quality gate, stale candidate rejection, promotion, rollback, repository roundtrip, dan kecocokan merek/tipe. Suite 0 di `testing/run_all.py` menguji helper laporan JSON sebelum Suite 1-5 berjalan.
-- **API test**: `GET /health` (200/`xgb-v1`, 503 bila model down), `/brand-types/compatibility`, prediction valid/invalid, ETL upload Update/Replace, `GET /training/jobs`, `POST /models/rollback`, `GET /predictions/{id}`, pembatasan API admin di port 80, serta `models/active` dan `stats/dataset` yang tetap publik. Suite integration menerima `INTEGRATION_USER_URL` dan `INTEGRATION_DEV_URL`; arahkan ke stack disposable karena upload valid mengubah dataset dan membuat job training.
+- **Backend unit test (Pytest, SQLite)**: `cd backend && python -m pytest tests -q` -> 33 passed pada verifikasi rollback 8 Des 2026; preprocessing, prediction + SHAP, schema validation, ETL snapshots, header wajib, job/version allocation, worker recovery/cancellation, quality gate, stale candidate rejection, promotion, rollback lintas hash, penghapusan artifact, repository roundtrip, dan kecocokan merek/tipe. Suite 0 di `testing/run_all.py` menguji helper laporan JSON sebelum Suite 1-5 berjalan.
+- **API test**: `GET /health` (200/`xgb-v1`, 503 bila model down), `/brand-types/compatibility`, prediction valid/invalid, ETL upload Update/Replace, `GET /training/jobs`, rollback yang mengaktifkan `xgb-v1` meskipun hash dataset berubah, membatalkan job training, menghapus artifact lain, dan mengembalikan 409 untuk baseline invalid, `GET /predictions/{id}`, pembatasan API admin di port 80, serta `models/active` dan `stats/dataset` yang tetap publik. Suite integration menerima `INTEGRATION_USER_URL` dan `INTEGRATION_DEV_URL`; arahkan ke stack disposable karena upload valid mengubah dataset dan membuat job training.
 - **Frontend test**: `npm run build` dua entry terisolasi + meta `noindex` developer, 0 emoji, tanpa hardcode, dan routing UC1-UC7. Playwright Chromium memeriksa User Portal (beranda/model card, tema, validasi enam field, batas tahun/km, fallback `km_2`, prediksi + 6 SHAP, reset, Geely + Avanza dan Datsun + Honda City tanpa POST, prefiks merek, tipe asing, error jaringan), Dashboard Data (8 metrik, histogram 12 bucket, transmisi, pie tahun, lokasi, merek), serta Developer Portal (overview, model, ETL, upload tanpa file/CSV `Baru` -> 400, playground + SHAP, Swagger UI). Shell responsif 390px/768px tanpa overflow, target sentuh >=44px, pengiriman form via keyboard, struktur aksesibilitas, dan rasio kontras WCAG AA terang serta gelap (token `--on-accent`). Tidak ada error JavaScript.
 - **Integration test**: React → Nginx → FastAPI → XGBoost → SHAP → PostgreSQL; Docker E2E (`compose config/up/ps` + curl health/predict/overview); port 80 menolak API admin/detail prediction, port `127.0.0.1:8081` tetap menyediakan API developer; `model_version` tertelusur ke baris `predictions` (JSONB).
+- **Verifikasi rollback, 8 Des 2026**: Windows, Python 3.11.15 di `.venv`. `cd backend && python -m pytest tests -q` PASS, 33 passed, 1 peringatan deprecation, 11,46 detik. Kasus rollback memakai direktori artifact sementara; rollback tidak dijalankan terhadap database Docker lokal. `python -m compileall -q app tests` dan `git diff --check` PASS.
 - **Model & XAI gate**: 6 file artifact; baseline `MAE=25446042, RMSE=52997228.34, MAPE=8.397%, R2=0.9371, n_test=4311`; retrain seed 42 -> `R2>=0.93, MAPE<=9%`; additivitas `|base+sum(shap)-price|<=Rp1.000`; latensi < `INFERENCE_TIMEOUT_S`; 5 skenario (tipikal/km-ekstrem/tahun-tua/asing/fallback).
 - **Hasil resmi 13 Okt 2026 (commit `e96a380`)**: 6/6 PASS, 0 FAIL, 0 SKIPPED — Data (0 null/duplikat, 8 kasus ETL), Unit (`17 passed` 1.29s), Integration (isolasi port terkonfirmasi), Functional (build 1.37s, 0 emoji, UC1-UC7), XAI (retrain `R2=0.9364, MAPE=8.19%`, residu maks Rp116, latensi maks 14.5 ms). Verdict: **GO**.
 - **Hasil Suite 4 frontend 5 Des 2026 (Docker live)**: `4.1` sampai `4.9` PASS, 0 FAIL, 0 SKIPPED. Stack Compose aktif dengan model `xgb-v1` dan 21.557 listing. Cakupan: build dua entry, 0 emoji, tanpa hardcode, UC1-UC7, User Portal (validasi enam field, batas tahun/km, fallback `km_2`, prediksi + 6 SHAP, reset, mismatch tanpa POST, prefiks merek, tipe asing, error jaringan), Dashboard Data (8 metrik, histogram 12 bucket), Developer Portal (overview, model, ETL, upload CSV invalid 400, playground + SHAP, Swagger UI), shell 390px/768px, keyboard, target sentuh >=44px, struktur aksesibilitas, dan kontras WCAG AA terang serta gelap. Data tetap 21.557 listing dan 2 ETL job setelah eksekusi. Detail di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian).
@@ -384,9 +385,9 @@ Base URL: `/api/v1`
 | POST | `/predictions` | estimasi + explanation + model version |
 | GET | `/predictions/{id}` | detail prediction log, port 8081 saja |
 | GET | `/models/active` | model aktif dan metrik, publik |
-| GET | `/models` | seluruh model version, port 8081 saja |
+| GET | `/models` | model dengan artifact yang tersedia, port 8081 saja |
 | GET | `/training/jobs` | status antrean training, port 8081 saja |
-| POST | `/models/rollback` | aktifkan baseline valid atau antrekan rebuild, port 8081 saja |
+| POST | `/models/rollback` | aktifkan `xgb-v1`, batalkan training aktif/menunggu, hapus artifact versi lain; 409 bila baseline tidak valid, port 8081 saja |
 | POST | `/datasets/upload` | validasi dan ETL CSV multipart, port 8081 saja |
 | GET | `/datasets` | daftar dataset dan ETL job terbaru, port 8081 saja |
 | GET | `/datasets/{id}` | detail dataset dan job, port 8081 saja |
@@ -416,10 +417,12 @@ ETL menyimpan snapshot immutable, menaikkan revisi dataset, dan membuat satu
 tidak membuat job. Worker menjalankan training di luar request dan tidak
 mempromosikan kandidat dari revisi yang sudah usang.
 
-Rollback langsung mengaktifkan `xgb-v1` hanya bila artifact valid dan
-`training_config.json` menyimpan SHA-256 yang sama dengan `DATASET_PATH`.
-Jika pemeriksaan gagal, endpoint membuat job rebuild dari dataset default,
-tanpa menimpa artifact lama atau mengatur ulang nomor versi.
+Rollback mengaktifkan `xgb-v1` bila artifact dan quality gate valid tanpa
+mensyaratkan SHA-256 sama dengan `DATASET_PATH`. Endpoint membatalkan job
+training `PENDING`/`RUNNING` dan menghapus artifact versi lain. Model metadata
+yang dirujuk prediction atau riwayat aktivasi tetap disimpan untuk menjaga
+foreign key dan audit, sementara `/models` hanya menampilkan artifact yang
+tersedia. Baseline invalid mengembalikan 409 tanpa membuat job rebuild.
 
 ## Database and Deployment
 
@@ -491,6 +494,22 @@ dijalankan. Rincian di README Fase 5.
 Percobaan awal laporan JSON 7 Des 2026: helper report PASS, tetapi Suite 1 gagal
 saat memuat seluruh `Settings` tanpa `.env`, dan runner tanpa `.venv` BLOCKED.
 Akar masalah dan perubahan berikutnya dicatat di README Fase 5.
+
+Verifikasi aktual seluruh testing, 8 Des 2026: Windows 10, Python 3.11.15 di
+`.venv`, Docker Compose lokal aktif. Perintah `testing/run_all.py` dengan URL
+`E2E_BASE_URL=http://localhost`, `E2E_DEV_BASE_URL=http://localhost:8081`,
+`INTEGRATION_USER_URL=http://localhost`, dan `INTEGRATION_DEV_URL=http://localhost:8081`
+PASS: 6/6 suite, 23/23 pemeriksaan, 0 gagal, 0 blocked, 67,52 detik. Suite 1
+3/3 (22.679 baris, 21.553 Bekas/Used, 0 duplikat, 8 aturan ETL), Suite 2
+3/3 (32 tes backend lulus, 1 peringatan deprecation), Suite 3 3/3, Suite 4
+10/10 (build + Playwright kedua portal, responsif, keyboard, WCAG AA), Suite 5
+3/3 (`R2=0,9364`, `MAPE=8,19%`, lima skenario SHAP). Hash artifact xgb-v1
+berformat SHA-256 valid, tetapi berbeda dari dataset saat ini; tes memverifikasi
+bahwa kondisi tersebut memerlukan rebuild. Tes aktivasi langsung memakai salinan
+artifact sementara, tanpa mengubah xgb-v1. Laporan: `testing/reports/suite-all.json`.
+Suite 3 berjalan terhadap stack lokal dan mengubah database; setelahnya API
+melaporkan 21.557 listing dan model aktif `xgb-v3`. Gunakan stack disposable
+untuk pengulangan agar ETL tidak mengubah database lokal. Rincian di README Fase 5.
 
 Verifikasi aktual seluruh testing, 7 Des 2026: Windows, Python 3.11.15 di
 `.venv`, Docker Compose aktif. `testing/run_all.py` menghasilkan 5/5 suite PASS,

@@ -316,7 +316,7 @@ def test_4_6_user_prediction_e2e():
 
         page.goto(f"{base}/#/", wait_until="domcontentloaded")
         expect(page.get_by_role("heading", level=1)).to_contain_text("Kenali nilai mobil")
-        expect(page.get_by_role("region", name="Model yang dipakai")).to_contain_text("xgb-v1")
+        expect(page.get_by_role("region", name="Model yang dipakai")).to_contain_text(re.compile(r"xgb-v\d+"))
         expect(page.get_by_role("region", name="Model yang dipakai")).to_contain_text("MAPE (test)")
 
         toggle = page.get_by_role("button", name="Gunakan mode gelap")
@@ -458,18 +458,21 @@ def test_4_8_developer_portal_e2e():
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         page.goto(f"{developer}/#/developer", wait_until="domcontentloaded")
+        active_version = page.evaluate("""async () => (await fetch('/api/v1/models/active')).json().then(data => data.model_version)""")
+        assert re.fullmatch(r"xgb-v\d+", active_version), f"Versi model aktif tidak valid: {active_version}"
         expect(page.get_by_role("heading", level=1)).to_contain_text("Business / System Overview")
         expect(page.get_by_role("region", name="Backend")).to_contain_text("Status: ok")
-        expect(page.get_by_role("region", name="Backend")).to_contain_text("xgb-v1")
-        expect(page.get_by_role("region", name="Model aktif")).to_contain_text("xgb-v1")
+        expect(page.get_by_role("region", name="Backend")).to_contain_text(active_version)
+        expect(page.get_by_role("region", name="Model aktif")).to_contain_text(active_version)
         expect(page.get_by_role("region", name="ETL")).to_contain_text("Kesiapan: siap")
         assert page.locator('nav[aria-label="Navigasi Developer Portal"] a').count() == 6
 
         page.get_by_role("link", name="Models", exact=True).click()
         expect(page.get_by_role("heading", level=1)).to_contain_text("Model Management")
-        expect(page.get_by_role("region", name="Model xgb-v1")).to_contain_text("ACTIVE")
-        expect(page.get_by_role("region", name="Model xgb-v1")).to_contain_text("MAE")
-        expect(page.get_by_role("region", name="Model xgb-v1")).to_contain_text("R2")
+        active_model = page.get_by_role("region", name=f"Model {active_version}")
+        expect(active_model).to_contain_text("ACTIVE")
+        expect(active_model).to_contain_text("MAE")
+        expect(active_model).to_contain_text("R2")
 
         page.get_by_role("link", name="ETL", exact=True).click()
         expect(page.get_by_role("heading", level=1)).to_contain_text("ETL Management")

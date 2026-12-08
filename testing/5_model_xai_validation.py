@@ -26,12 +26,16 @@ def test_5_1_artifact_contract():
         m = json.load(fp)
     with open(ARTIFACT_DIR / "training_config.json", "r") as fp:
         training_config = json.load(fp)
+    artifact_dataset_hash = training_config.get("dataset_sha256", "")
+    assert len(artifact_dataset_hash) == 64 and all(
+        char in "0123456789abcdef" for char in artifact_dataset_hash
+    ), "Hash dataset artifact tidak valid"
     dataset_hash = hashlib.sha256(DATASET_PATH.read_bytes()).hexdigest()
-    assert training_config.get("dataset_sha256") == dataset_hash, "Hash dataset baseline tidak cocok"
     test_metrics = m.get("test", {})
     assert test_metrics.get("r2", 0) >= 0.93, f"R² baseline harus >= 0.93, didapat {test_metrics.get('r2')}"
     assert test_metrics.get("mape", 100) <= 9.0, f"MAPE baseline harus <= 9%, didapat {test_metrics.get('mape')}%"
-    print(f" PASS: 6 artifact terverifikasi lengkap (R²={test_metrics['r2']:.4f}, MAPE={test_metrics['mape']:.2f}%)")
+    source_status = "sesuai dataset saat ini" if artifact_dataset_hash == dataset_hash else "berbeda, rollback harus mengantrekan rebuild"
+    print(f" PASS: 6 artifact lengkap; hash sumber {source_status} (R²={test_metrics['r2']:.4f}, MAPE={test_metrics['mape']:.2f}%)")
 
 def test_5_2_reproducibility():
     # Uji reproduksibilitas training baseline di direktori temp terisolasi dengan seed 42.

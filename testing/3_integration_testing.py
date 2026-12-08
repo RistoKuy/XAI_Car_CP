@@ -40,6 +40,9 @@ def test_3_1_api_endpoints():
     s, mismatch = get_json(prefixed_url)
     assert s == 200 and mismatch == {"is_known": True, "matches_brand": False}, "Merek di dalam tipe harus mengungkap mismatch"
 
+    s, active_before = get_json(f"{PUBLIC_BASE_URL}/api/v1/models/active")
+    assert s == 200 and active_before.get("model_version", "").startswith("xgb-v"), "Metadata active model gagal"
+
     payload = {
         "brand": "Honda", "brand_type": "City 1.5 E Sedan", "machine_type": "Automatic",
         "location": "DKI Jakarta", "year": 2021, "km_1": 45000, "km_2": 45000
@@ -47,7 +50,7 @@ def test_3_1_api_endpoints():
     s, pred = post_json(f"{PUBLIC_BASE_URL}/api/v1/predictions", payload)
     assert s == 200 and pred["predicted_price"] > 0, f"Prediksi gagal: {pred}"
     assert len(pred["explanation"]["features"]) == 6, "Fitur penjelasan SHAP harus berjumlah 6"
-    assert pred["model_version"] == "xgb-v1", "Model version tidak sesuai"
+    assert pred["model_version"] == active_before["model_version"], "Prediksi tidak memakai model aktif"
 
     pred_id = pred["prediction_id"]
     try:
@@ -60,7 +63,7 @@ def test_3_1_api_endpoints():
     assert s == 200 and get_pred["prediction_id"] == pred_id, "Pengambilan riwayat prediksi via port developer gagal"
 
     s, active = get_json(f"{PUBLIC_BASE_URL}/api/v1/models/active")
-    assert s == 200 and active.get("model_version") == "xgb-v1", "Metadata active model gagal"
+    assert s == 200 and active.get("model_version") == active_before["model_version"], "Model aktif berubah selama tes API"
 
     s, overview = get_json(f"{DEVELOPER_BASE_URL}/api/v1/developer/overview")
     assert s == 200 and overview.get("backend", {}).get("status") == "ok", "Developer overview gagal"

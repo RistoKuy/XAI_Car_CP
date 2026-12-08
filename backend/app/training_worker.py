@@ -73,10 +73,12 @@ def _run_trainer(model_version: str, source_path: str, dataset_revision: int | N
     return output
 
 
-def _complete_job(job_id, candidate_dir: Path, metrics: dict, source_sha256: str) -> None:
+def _complete_job(job_id, candidate_dir: Path, metrics: dict, source_sha256: str) -> bool:
     settings = get_settings()
     with SessionLocal() as db:
         job = db.query(TrainingJob).filter(TrainingJob.id == job_id).with_for_update().one()
+        if job.status != "RUNNING":
+            return False
         dataset = None
         if job.dataset_id is not None:
             dataset = db.query(Dataset).filter(Dataset.id == job.dataset_id).with_for_update().one()
@@ -118,15 +120,17 @@ def _complete_job(job_id, candidate_dir: Path, metrics: dict, source_sha256: str
                 reason=job.activation_reason or "automatic_retraining"))
             job.status, job.error_message = "SUCCEEDED", None
         db.commit()
+        return True
 
 
 def _record_failure(job_id, message: str) -> None:
     with SessionLocal() as db:
         job = db.query(TrainingJob).filter(TrainingJob.id == job_id).with_for_update().one()
-        job.status = "FAILED"
-        job.error_message = message[-1024:]
-        job.finished_at = datetime.now(timezone.utc)
-        db.commit()
+        if job.status == "RUNNING":
+            job.status = "FAILED"
+            job.error_message = message[-1024:]
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()
 
 
 def process_next_job() -> bool:
@@ -165,7 +169,8 @@ def process_next_job() -> bool:
                 raise FileExistsError(f"model artifact already exists: {final_directory}")
             candidate_directory.rename(final_directory)
         metrics, source_sha256 = _validate_artifact(final_directory, model_version)
-        _complete_job(job_id, final_directory, metrics, source_sha256)
+        if not _complete_job(job_id, final_directory, metrics, source_sha256):
+            shutil.rmtree(final_directory, ignore_errors=True)
         return True
     except Exception as error:
         logger.exception("training job %s failed", job_id)
