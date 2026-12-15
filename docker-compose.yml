@@ -3,6 +3,7 @@ name: xai-car-cp
 services:
   postgres:
     image: postgres:16-alpine
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "work_mem=2MB", "-c", "max_connections=30"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-carprice}
       POSTGRES_USER: ${POSTGRES_USER:-app}
@@ -38,6 +39,8 @@ services:
       INFERENCE_TIMEOUT_S: ${INFERENCE_TIMEOUT_S:-10}
       SEED_CSV_PATH: /app/seed/used_filtered.csv
       SEED_FALLBACK_CSV_PATH: /app/dataset.csv
+      MALLOC_ARENA_MAX: ${MALLOC_ARENA_MAX:-2}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-2}
     volumes:
       - ./artifacts/models/xgboost:/app/model_artifacts:ro
       - ./data/processed:/app/seed:ro
@@ -63,6 +66,8 @@ services:
       MAX_MODEL_MAPE: ${MAX_MODEL_MAPE:-9}
       TRAINING_TIMEOUT_S: ${TRAINING_TIMEOUT_S:-3600}
       TRAINING_POLL_INTERVAL_S: ${TRAINING_POLL_INTERVAL_S:-3}
+      MALLOC_ARENA_MAX: ${MALLOC_ARENA_MAX:-2}
+      DB_USE_NULL_POOL: "true"
     volumes:
       - ./artifacts/models/xgboost:/app/model_artifacts
       - ./artifacts/models/xgboost/xgb-v1:/app/model_artifacts/xgb-v1:ro

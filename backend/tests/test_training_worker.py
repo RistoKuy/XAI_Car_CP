@@ -172,3 +172,26 @@ def test_worker_recovers_running_jobs(client):
         assert job.started_at is None
         db.delete(job)
         db.commit()
+
+
+def test_worker_import_keeps_ml_stack_unloaded():
+    import os
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env["DB_USE_NULL_POOL"] = "true"
+    backend_root = ROOT / "backend"
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(backend_root), env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+    code = (
+        "import sys; from sqlalchemy.pool import NullPool; "
+        "import app.training_worker; from app.db.session import engine; "
+        "heavy = [m for m in ('xgboost', 'pandas', 'sklearn', 'joblib') if m in sys.modules]; "
+        "assert not heavy, f'heavy modules imported: {heavy}'; "
+        "assert isinstance(engine.pool, NullPool), type(engine.pool)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=backend_root, env=env,
+        capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr or result.stdout

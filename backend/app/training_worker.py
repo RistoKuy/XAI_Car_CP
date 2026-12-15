@@ -14,7 +14,6 @@ from app.core.logging import logger
 from app.db.models import Dataset, EtlJob, ModelActivation, ModelMetric, ModelVersion, TrainingJob
 from app.db.session import SessionLocal
 from app.repositories import model_repository
-from app.services.model_manager import ModelManager
 
 
 def recover_running_jobs() -> None:
@@ -25,12 +24,9 @@ def recover_running_jobs() -> None:
         db.commit()
 
 
-def _validate_artifact(directory: Path, version: str) -> tuple[dict, str]:
-    required = ("model.json", "preprocessing.joblib", "feature_schema.json",
-                "metrics.json", "training_config.json", "shap_config.json")
-    missing = [name for name in required if not (directory / name).is_file()]
-    if missing:
-        raise FileNotFoundError(f"candidate artifact is incomplete: {', '.join(missing)}")
+def _validate_artifact_in_process(directory: Path, version: str) -> tuple[dict, str]:
+    from app.services.model_manager import ModelManager
+
     state = ModelManager.load_state(
         version, str(directory / "model.json"), str(directory / "preprocessing.joblib"))
     with (directory / "feature_schema.json").open(encoding="utf-8") as fp:
@@ -42,6 +38,27 @@ def _validate_artifact(directory: Path, version: str) -> tuple[dict, str]:
     with (directory / "training_config.json").open(encoding="utf-8") as fp:
         training_config = json.load(fp)
     return metrics, training_config["dataset_sha256"]
+
+
+def _validate_artifact(directory: Path, version: str) -> tuple[dict, str]:
+    required = ("model.json", "preprocessing.joblib", "feature_schema.json",
+                "metrics.json", "training_config.json", "shap_config.json")
+    missing = [name for name in required if not (directory / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"candidate artifact is incomplete: {', '.join(missing)}")
+    environment = os.environ.copy()
+    backend_root = Path(__file__).resolve().parents[1]
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [str(backend_root), environment.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+    result = subprocess.run(
+        [sys.executable, "-m", "app.training_worker", "--validate", str(directory), version],
+        cwd=backend_root, env=environment, capture_output=True, text=True,
+        timeout=get_settings().TRAINING_TIMEOUT_S, check=False)
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()[-800:]
+        raise RuntimeError(f"artifact validation failed: {detail}")
+    payload = json.loads(result.stdout)
+    return payload["metrics"], payload["dataset_sha256"]
 
 
 def _run_trainer(model_version: str, source_path: str, dataset_revision: int | None,
@@ -152,7 +169,7 @@ def process_next_job() -> bool:
     temporary_root = root / ".training" / str(job_id)
     try:
         if final_directory.exists():
-            candidate_directory = final_directory
+            metrics, source_sha256 = _validate_artifact(final_directory, model_version)
         else:
             if temporary_root.exists():
                 shutil.rmtree(temporary_root)
@@ -168,7 +185,6 @@ def process_next_job() -> bool:
             if final_directory.exists():
                 raise FileExistsError(f"model artifact already exists: {final_directory}")
             candidate_directory.rename(final_directory)
-        metrics, source_sha256 = _validate_artifact(final_directory, model_version)
         if not _complete_job(job_id, final_directory, metrics, source_sha256):
             shutil.rmtree(final_directory, ignore_errors=True)
         return True
@@ -202,4 +218,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 4 and sys.argv[1] == "--validate":
+        metrics, dataset_sha256 = _validate_artifact_in_process(Path(sys.argv[2]), sys.argv[3])
+        print(json.dumps({"metrics": metrics, "dataset_sha256": dataset_sha256}))
+    else:
+        main()

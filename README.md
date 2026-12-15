@@ -922,25 +922,37 @@ curl -X POST http://localhost:8081/api/v1/datasets/upload -F "mode=replace" -F "
 Perintah umum: `docker compose logs -f backend`, `docker compose down`,
 `docker compose down -v` (hapus juga data postgres).
 
-### Footprint memori backend
+### Footprint memori container
 
 Warmup model membaca `model.json` (21 MB) dan menghasilkan alokasi sementara besar.
-glibc menahan halaman yang sudah di-free sehingga RSS container bertahan di sekitar
+glibc menahan halaman yang sudah di-free sehingga RSS `backend` bertahan di sekitar
 335 MiB. `release_freed_memory()` di `backend/app/core/memory.py` memanggil
 `malloc_trim(0)` setelah lifespan startup selesai, sehingga halaman tersebut
 dikembalikan ke OS.
 
-Hasil `docker stats --no-stream` pada image yang sama:
+Optimasi tambahan di `docker-compose.yml`, `backend/app/db/session.py`, dan
+`backend/app/training_worker.py` (15 Des 2026):
 
-| Kondisi | MemUsage |
-|---|---:|
-| Sebelum trim | 335,5 MiB |
-| Setelah startup (idle) | 151,5 MiB |
-| Setelah 20 prediksi dan 10 request statistik | 161,7 MiB |
+- `training_worker`: menghapus import top-level `ModelManager` agar stack ML tidak
+  dimuat saat idle, memindahkan validasi artifact ke subprocess singkat
+  (`python -m app.training_worker --validate`), menghapus validasi duplikat, dan
+  mengaktifkan `DB_USE_NULL_POOL=true` (`NullPool`) serta `MALLOC_ARENA_MAX=2`.
+- `backend`: menyetel `MALLOC_ARENA_MAX=2` dan `OMP_NUM_THREADS=2`.
+- `postgres`: menyetel `shared_buffers=32MB`, `work_mem=2MB`, dan `max_connections=30`.
+
+Hasil `docker stats --no-stream` (idle stack, 15 Des 2026):
+
+| Container | Sebelum | Sesudah | Perubahan |
+|---|---:|---:|---:|
+| `training_worker` | 157,3 MiB | 47,85 MiB | -109,45 MiB (-69,6%) |
+| `backend` | 209,0 MiB | 146,9 MiB | -62,1 MiB (-29,7%) |
+| `postgres` | 40,03 MiB | 15,29 MiB | -24,74 MiB (-61,8%) |
+| `frontend` | 15,5 MiB | 12,89 MiB | -2,61 MiB |
+| `nginx` | 13,02 MiB | 13,02 MiB | 0 MiB |
+| **Total** | **434,85 MiB** | **235,95 MiB** | **-198,9 MiB (-45,7%)** |
 
 Trim bergantung pada glibc (image `python:3.11-slim`); pada libc lain helper menjadi
-no-op. Peak saat load tetap sekitar 410 MB, jadi jangan set `mem_limit` di bawah
-512 MB.
+no-op. Peak startup `backend` tetap memerlukan `mem_limit` minimal 512 MB.
 
 
 Troubleshooting:
