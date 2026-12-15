@@ -59,8 +59,8 @@ Deliverable end-to-end (§1): dataset + metadata model di PostgreSQL, preprocess
 | --- | --- |
 | [dataset.csv](dataset.csv) | **Raw Dataset**: 22.679 rows, 14 columns, target `price`; categorical `brand`, `brand_type`, `machine_type`, `location`, `listing__type`; numeric `year`, `KM_1`, `KM_2`; text `item`, `ellipsize`, `listing__excerpt`; tanpa missing value; dataset sekunder hasil scraping portal Mobil123 (2025) dari [aliabdurrahman10/Used-Car-Analysis-in-Indonesia](https://github.com/aliabdurrahman10/Used-Car-Analysis-in-Indonesia). |
 | [testing/](testing/) (`run_all.py` + `1_data_validation.py` s.d. `5_model_xai_validation.py`, panduan di [README Fase 5](README.md#fase-5-integrasi-dan-pengujian)) | **Testing Suite Modular**: 5 skrip flat tanpa subdirektori. Metode, hasil, dan matriks XAI WAJIB terpusat di README Fase 5 — file laporan terpisah dilarang. |
-| [docs/figures/](docs/figures/) | **Aset Gambar Laporan**: `bab4/` berisi 19 PNG RGBA transparan untuk Gambar 4.1-4.19. Sepuluh diagram aktivitas UC1-UC7 dan sub use case UC8-UC10 (Gambar 4.3-4.12) tersedia sebagai PNG dengan nama file sesuai aktivitas dan Mermaid inline di README §4.2.1. Lima diagram sekuens (Gambar 4.14-4.18) diekspor dari sumber Mermaid inline §4.4.3. `views/` berisi 10 tangkapan layar antarmuka (Gambar 4.20-4.29) di README §4.5.2. Dua PNG aktivitas lama tanpa swimlane tetap disimpan sebagai aset arsip berawalan `arsip-`. Caption dan penjelasan gambar tersentralisasi di README. |
-| [poster/](poster/) | **Aset Poster dan Logo**: `logo.html` memakai ikon mobil SVG dan identitas warna dari poster; ekspor transparannya tersedia sebagai `otovalue-logo-150dpi.png` berukuran 1080 x 1080 px dengan metadata 150 dpi. |
+| [docs/figures/bab4/](docs/figures/bab4/) | **Aset Diagram Laporan**: Berisi 24 PNG RGBA transparan (`gambar-4-1-*.png` s.d. `gambar-4-24-*.png`) untuk arsitektur, use case, aktivitas, topologi, sekuens, dan ERD, serta 2 PNG arsip (`arsip-*.png`). |
+| [docs/views/](docs/views/) | **Tangkapan Layar Antarmuka**: Tangkapan layar User Portal (`beranda.jpeg`, `data.jpeg`, `data.jpg`, `hitung.jpeg`, `hitung.jpg`, `hitung_hasil.jpeg`, `main.jpg`, `swagger.jpeg`) dan Developer Portal (`admin/api_exp.jpeg`, `dataset_management.jpeg`, `model.jpeg`, `overview.jpeg`, `riwayat_etl.jpeg`). |
 
 ### Ekspor Diagram Mermaid
 
@@ -139,7 +139,7 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 - **Model artifact convention (§17)**: per versi di `artifacts/models/xgboost/<version>/` — `model.json`, `preprocessing.joblib`, `feature_schema.json`, `metrics.json`, `training_config.json`, `shap_config.json`.
 - **Validation bounds (§18)**: `1930 <= year <= current_allowed_limit`, `0 <= km_1/km_2 <= reasonable_upper_bound`, output `price >= 0`. Bounds final disesuaikan dengan distribusi data, bukan hardcode tanpa dasar. Wajib juga: CORS eksplisit, error handling terstruktur, connection pooling, timeout inference, health endpoint.
 - **DB schema (ERD §9)**: 8 tabel, yaitu `DATASET`, `ETL_JOB`, `LISTING`, `MODEL_VERSION`, `MODEL_METRIC` (per split), `PREDICTION` (`input_payload` + `shap_payload` sebagai JSONB), `TRAINING_JOB`, dan `MODEL_ACTIVATION`. PostgreSQL tidak diekspos ke public network.
-- **Repo structure (§21)**: `frontend/`, `backend/app/{api,core,db,ml,repositories,schemas,services}`, `backend/app/training_worker.py`, `testing/{run_all.py,1_data_validation.py,2_unit_testing.py,3_integration_testing.py,4_functional_testing.py,5_model_xai_validation.py}` (flat, tanpa subdirektori), `ml/{notebooks,scripts,experiments}`, `data/{raw,processed,snapshots}`, `artifacts/models/`, `docs/figures/{bab4,views}`, `infra/nginx/`, `docker-compose.yml`, `.env.example`, `requirements-test.txt`.
+- **Repo structure (§21)**: `frontend/`, `backend/{app/{api,core,db,ml,repositories,schemas,services},tests}`, `backend/app/training_worker.py`, `testing/{run_all.py,1_data_validation.py,2_unit_testing.py,3_integration_testing.py,4_functional_testing.py,5_model_xai_validation.py,test_prepare_deployment.py}` (flat, tanpa subdirektori), `ml/{notebooks,scripts,experiments}`, `data/{raw,processed,snapshots}`, `artifacts/models/`, `docs/figures/bab4/`, `docs/views/`, `infra/nginx/`, `prepare_deployment.py`, `docker-compose.yml`, `.env.example`, `requirements-test.txt`.
 - **Implementation order (§22)**: Baseline dan preprocessing `xgb-v1`, lalu backend ETL + training worker + API, Developer Portal, User Portal, dan containerization.
 - **Automatic retraining**: Baseline `xgb-v1` tetap dibuat manual. Setiap Update atau Replace ETL yang sukses membuat snapshot dan satu job training dengan versi berikutnya (`xgb-v2`, `xgb-v3`, dan seterusnya). Worker memeriksa artifact, quality gate, dan revisi dataset sebelum aktivasi. Job gagal atau kandidat usang tidak mengganti model aktif.
 - **Rollback baseline**: `/models/rollback` mengaktifkan `xgb-v1` bila artifact dan quality gate valid, tanpa syarat hash dataset harus cocok dengan `DATASET_PATH`. Rollback membatalkan job training berstatus `PENDING`/`RUNNING`, menghapus direktori artifact `xgb-v*` selain `xgb-v1`, dan mencatat hash sumber serta alasan aktivasi. Metadata model yang masih dirujuk prediction atau riwayat aktivasi dipertahankan agar foreign key dan audit tidak rusak; `/models` hanya menampilkan artifact yang tersedia. Baseline invalid menghasilkan HTTP 409 dan tidak menjadwalkan rebuild.
@@ -157,39 +157,6 @@ Request `POST /predictions` memakai field lowercase `km_1`, `km_2` (API) yang di
 - Empty/loading/error state informatif (sebab + aksi berikutnya); form kosong tidak diisi data palsu.
 - Sebelum prediksi, `VehicleForm` hanya memeriksa pasangan `brand`/`brand_type` melalui `/brand-types/compatibility`; nama tipe lengkap atau awalan pada batas kata dicocokkan ke listing setelah normalisasi huruf, spasi, dan tanda baca. Prefiks merek yang dikenali di awal kolom tipe dihapus saat blur. Pasangan yang diketahui tidak cocok ditolak, tipe asing tetap diprediksi. Kegagalan validasi menghentikan pengiriman prediksi.
 - Semua angka/data berasal dari API; responsive dan keyboard-only friendly.
-
----
-
-## Poster Rules (PHKM 2027)
-- Lokasi & stack: `poster/poster.html` (HTML + CDN Tailwind CSS), mengikuti gaya visual template `phkm/templet/vb_phkm_2027.jpeg`.
-- Ukuran & rasio: Feed Instagram (Post), rasio `1:1` (`1080 x 1080 px` / `38.1 x 38.1 cm`).
-- Format pengumpulan: `JPG` atau `PNG`.
-- Tipografi: Font style bebas, ukuran acuan `24 px` (atau disesuaikan agar mudah dibaca di kanvas `1080 x 1080 px`).
-- Elemen wajib pada poster:
-  - Header wajib menampilkan file image asli (bukan teks pengganti) dari `phkm/templet/`:
-    - Logo UMB + Fakultas Ilmu Komputer (`phkm/templet/Logo_Fasilkom_lng-removebg-preview.png`)
-    - Logo PHKM 2027 (`phkm/templet/logo_phkm_2027.jpeg`)
-    - Logo 41 Tahun UMB (`phkm/templet/umb-41tahun.png`)
-  - Logo aplikasi OtoValue (SVG `BrandMark` sesuai `frontend/src/components/navItems.jsx`).
-  - Slogan aplikasi, deskripsi singkat manfaat aplikasi, dan daftar fitur utama aplikasi.
-  - Bagian Tim Pengembang menampilkan foto, nama anggota, dan posisi/jabatan di tim tanpa daftar tech stack di dalam card anggota:
-    - Aristo Baadi (`phkm/foto/Aristo Baadi.jpg`): Full-Stack Developer
-    - Lafran Fabian Anandaditya (`phkm/foto/Lafran Fabian Anandaditya.PNG`): Project Manager
-
-### Banner Rules (X-Banner PHKM 2027)
-- Lokasi & stack: `poster/banner.html` (HTML + CDN Tailwind CSS). Isi X-Banner identik dengan poster (slogan, metrik, deskripsi, fitur, tim, tech stack, footer); perbedaan hanya ukuran kanvas dan tata letak vertikal.
-- Ukuran & rasio: X-Banner `60 x 160 cm`, rasio `3:8`, kanvas CSS `1080 x 2880 px` (1 px = 0,556 mm).
-- Resolusi cetak: `300 dpi` = `7088 x 18900 px`. Dua versi wajib tersedia: RGB (`banner-phkm-2027-300dpi.png`) dan CMYK (`banner-phkm-2027-300dpi-cmyk.jpg`).
-- Batas capture Chromium 16384 px: ekspor `300 dpi` dilakukan 4 slice `4725 px` lalu dijahit dengan Pillow. Jangan mengubah offset slice tanpa verifikasi ulang sambungan.
-- Mode warna: CMYK untuk file cetak. File `*-cmyk.jpg` adalah konversi CMYK perangkat; konversi ulang dengan profil ICC (ISO Coated v2) di percetakan bila warna harus presisi.
-- Keterbacaan: judul dan subjudul harus terbaca dari jarak `1-2 meter`. Pada kanvas `2880 px`, teks minimum `22 px` (sekitar `1,2 cm`) dan judul aplikasi `106 px` (sekitar `5,9 cm`).
-- Elemen wajib sama dengan poster: header tiga logo asli dari `phkm/templet/`, logo OtoValue SVG `BrandMark`, slogan, metrik data, deskripsi, daftar fitur, Tim Pengembang berisi foto, nama, dan jabatan tanpa tech stack di dalam card anggota, serta tech stack dan footer yang sama.
-- Format file: `PNG` atau `JPG`. Verifikasi wajib: kanvas `1080 x 2880 px`, tanpa elemen terpotong, tanpa emoji, tanpa em dash, dan seluruh gambar termuat.
-
-### OtoValue Logo
-- Sumber: `poster/logo.html` dengan HTML, CDN Tailwind CSS, ikon mobil SVG dari `BrandMark`, font Inter, dan gradien biru dari poster.
-- Komposisi: ikon di atas judul `OtoValue`, pada latar transparan.
-- Ekspor: `poster/otovalue-logo-150dpi.png`, 1080 x 1080 px, PNG transparan dengan metadata 150 dpi.
 
 ---
 

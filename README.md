@@ -558,33 +558,35 @@ Inspeksi manual memakai CLI:
 ```text
 frontend/                  # ReactJS, dua entry: index.html (user) + developer.html
   src/
-    layouts/               # DesktopView/MobileView (user) + DeveloperShell
+    layouts/               # DeveloperShell (portal developer)
     developer/             # devNav.js + main.jsx (entry developer)
-    components/            # prediction (dipakai ulang playground), nav, shell user
-    pages/                 # Home/Prediction/DataDashboard + developer/ (6 modul)
-    services/hooks/utils/  # api.js, usePrediction.js, formatCurrency.js
+    components/            # DesktopView, MobileView, VehicleForm, PredictionCard, ShapWaterfall, ShapBarChart, LoadingState
+    pages/                 # Home, Prediction, DataDashboard + developer/ (6 modul)
+    services/hooks/utils/  # api.js, usePrediction.js, useWindowSize.js, formatCurrency.js
   nginx.conf               # dua server: :80 user, :8081 developer (+ blokir silang)
   .dockerignore            # kecualikan node_modules dan dist dari build context
 backend/                   # Layanan backend FastAPI berlayered
-  app/                     # Route handler, konfigurasi, basis data, ML, repository, skema, dan layanan domain
-  worker training          # Worker antrean training dan promosi model
-testing/                   # 5 skrip pengujian flat (run_all.py + 1..5, tanpa subdirektori)
-  run_all.py               # master orchestrator
-  1_data_validation.py     # Suite 1
-  2_unit_testing.py        # Suite 2
-  3_integration_testing.py # Suite 3
-  4_functional_testing.py  # Suite 4 + Playwright E2E kedua portal
-  5_model_xai_validation.py # Suite 5
-requirements-test.txt      # dependensi Python untuk pengujian
-ml/scripts/                # Skrip pipeline pelatihan dan profiling data
-data/processed/            # hasil filter (regenerable, di-ignore git)
-data/snapshots/            # snapshot dataset ETL untuk job training
+  app/                     # api/, core/, db/, ml/, repositories/, schemas/, services/, main.py, training_worker.py
+  tests/                   # Suite unit test Pytest (SQLite)
+testing/                   # Skrip pengujian flat (tanpa subdirektori)
+  run_all.py               # master orchestrator (Suite 0-5)
+  1_data_validation.py     # Suite 1: Data Validation & ETL Rules
+  2_unit_testing.py        # Suite 2: Unit Testing & Static Analysis
+  3_integration_testing.py # Suite 3: Integration Testing & Security Boundary
+  4_functional_testing.py  # Suite 4: Functional Testing & Playwright E2E
+  5_model_xai_validation.py # Suite 5: Model & XAI Validation
+  test_prepare_deployment.py # Unit test preflight prepare_deployment.py
+ml/                        # Pipeline ML offline (scripts/, notebooks/, experiments/)
+data/                      # raw/, processed/ (regenerable, gitignored), snapshots/ (ETL)
 artifacts/models/          # artifact versioned xgb-v1
 infra/nginx/               # reverse proxy dua port (80 publik + 8081 loopback)
-docs/figures/              # aset gambar laporan: bab4/*.png (diagram) + views/**/*.jpeg
+docs/
+  figures/bab4/            # 24 diagram laporan (gambar-4-1..24-*.png) + 2 arsip-*.png
+  views/                   # tangkapan layar User Portal + admin/ (Developer Portal)
+prepare_deployment.py      # preflight deployment (env, data, artifact, docker)
 docker-compose.yml
 .env.example
-requirements-test.txt      # backend test dependencies + Playwright
+requirements-test.txt      # dependensi Python untuk pengujian & Playwright
 ```
 
 ## Fase 5: Integrasi dan Pengujian
