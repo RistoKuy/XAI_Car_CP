@@ -1167,82 +1167,69 @@ Tabel 4.8 Topologi deployment dan isolasi jaringan
 Tahap persiapan data dan pemodelan machine learning mengikuti temuan eksplorasi
 data mentah dan kaidah reproduksibilitas ilmiah.
 
-#### 1. Karakteristik Dataset dan Keputusan Pengolahan Data
+#### 1. Karakteristik Dataset dan Seleksi Atribut
 
 **Catatan Sumber Dataset**:
 Dataset mentah `dataset.csv` yang digunakan dalam penelitian dan pengembangan sistem ini merupakan **dataset sekunder** hasil penarikan data (*web scraping*) pada portal jual-beli mobil **Mobil123** pada tahun 2025. Dataset ini bersumber dari repositori terbuka https://github.com/aliabdurrahman10/Used-Car-Analysis-in-Indonesia oleh Ali Abdurrahman. Sistem OtoValue memanfaatkan dataset sekunder terkurasi ini untuk pelatihan, validasi, dan pengujian model, serta tidak melakukan aktivitas *scraping* secara langsung (*real-time scraping*) terhadap situs web pihak ketiga.
 
-Dataset mentah `dataset.csv` berisi 22.679 baris dan 14 kolom dengan target harga
-(`price`) tanpa nilai yang hilang (*missing value*). Analisis karakteristik data
-menghasilkan keputusan sebagai berikut:
-- **Penyaringan jenis listing**: Eksperimen utama hanya menyertakan
-  data listing `Bekas` dan `Used` (berjumlah 21.553 baris). Data listing `Baru`
-  (1.126 baris) dieleminasi karena objek penelitian berfokus pada dinamika harga
-  mobil bekas.
-- **Pengecualian indeks dan teks bebas**: Kolom `Unnamed: 0` diperlakukan sebagai
-  nomor indeks baris dan diabaikan dari pemodelan. Kolom teks bebas (`item`,
-  `ellipsize`, dan `listing__excerpt`) tidak digunakan pada model baseline untuk
-  mencegah kebocoran data (*data leakage*) dan menjaga ruang lingkup fitur.
-- **Penanganan redundansi jarak tempuh**: Analisis korelasi Pearson menunjukkan
-  bahwa atribut `KM_1` dan `KM_2` memiliki nilai korelasi 0,999 (mendekati 1,000),
-  sehingga keduanya redundan. Sistem menetapkan `km_1` sebagai representasi utama,
-  dengan `km_2` difungsikan sebagai nilai cadangan (*fallback*) apabila `km_1`
-  tidak terisi pada permintaan input pengguna.
-- **Kardinalitas tinggi tipe kendaraan**: Atribut `brand_type` memiliki 2.002
-  varian unik. Penerapan One-Hot Encoding akan menghasilkan
-  matriks fitur yang terlampau lebar dan jarang (*sparse matrix*), sementara Ordinal
-  Encoding akan memaksakan urutan nilai buatan. Oleh karena itu, fitur kategorikal
-  dipertahankan menggunakan representasi `pandas.Categorical` murni dan diproses
-  langsung oleh kemampuan pohon XGBoost melalui konfigurasi `enable_categorical=true`.
+Dataset mentah memuat 22.679 baris dan 14 kolom tanpa nilai kosong maupun baris duplikat. Dari 14 kolom tersebut, tahap pelatihan hanya memakai enam fitur masukan dan satu target harga, sedangkan tujuh kolom lainnya dipakai untuk penyaringan atau dikecualikan:
 
-#### 2. Pipeline Pelatihan dan Artefak Terversi
-Pelatihan model dilakukan menggunakan skrip mandiri `ml/scripts/train_baseline.py`
-dengan tata urutan reproducible:
-1. Memuat dataset bersih hasil filter (21.553 baris).
-2. Membagi dataset menjadi 80% data latih (17.242 baris) dan 20% data uji (4.311 baris)
-   menggunakan pembagian acak terkendali dengan *random seed* bernilai 42.
-3. Melatih `XGBRegressor` dengan parameter: `n_estimators=300`, `max_depth=6`,
-   `learning_rate=0.08`, `subsample=0.85`, `colsample_bytree=0.85`, serta
-   `enable_categorical=True`.
-4. Mengevaluasi metrik kinerja model pada data uji (*test set*).
-5. Mengekspor bundel artefak terpadu ke direktori `artifacts/models/xgboost/xgb-v1/`
-   yang mencakup enam berkas kontrak: `model.json` (arsitektur dan bobot pohon),
-   `preprocessing.joblib` (objek preprocessor kategorikal), `feature_schema.json`
-   (definisi skema input), `metrics.json` (skor evaluasi per split),
-   `training_config.json` (catatan parameter dan random seed), serta `shap_config.json`
-   (konfigurasi representasi XAI).
+- Kolom jenis listing dipakai untuk menyaring kendaraan berstatus bekas (21.553 baris) sekaligus membuang 1.126 baris kendaraan baru, lalu dilepas sebelum pelatihan.
+- Kolom harga menjadi target prediksi dalam Rupiah, dengan rentang Rp11.800.000 sampai Rp995.000.000 pada data terfilter.
+- Dua fitur numerik meliputi tahun pembuatan (1975 sampai 2025) dan jarak tempuh utama (7 sampai 153.420 km).
+- Empat fitur kategorikal meliputi merek (47 nilai unik), tipe kendaraan (1.883 nilai unik pada data terfilter dari 2.002 nilai unik pada data mentah), jenis transmisi (otomatis dan manual), serta lokasi (21 nilai unik).
+- Enam kolom lainnya dikecualikan dari pelatihan: satu kolom nomor indeks baris; tiga kolom teks bebas berupa judul dan cuplikan iklan yang berisiko menimbulkan kebocoran data (*data leakage*); satu kolom teks rentang jarak tempuh (seperti `"85 - 90K"`) yang sudah terwakili oleh angka eksak jarak tempuh utama; serta satu kolom jarak tempuh kedua yang memiliki korelasi Pearson 0,999 terhadap jarak tempuh utama sehingga redundan, meskipun tetap disiapkan sebagai nilai cadangan (*fallback*) apabila jarak tempuh utama kosong saat prediksi.
 
-Baseline `xgb-v1` dibekukan setelah artifact lengkap. Setiap upload ETL mode
-Update atau Replace yang berhasil membuat snapshot immutable dan satu
-`TrainingJob` untuk versi berikutnya (`xgb-v2`, `xgb-v3`, dan seterusnya).
-Training worker menjalankan `train_baseline.py` di luar request upload,
-memvalidasi enam artifact, mengevaluasi quality gate `MIN_MODEL_R2` dan
-`MAX_MODEL_MAPE`, lalu mengaktifkan kandidat hanya jika revisi datasetnya masih
-terbaru. Job gagal atau usang ditandai `FAILED` atau `SUPERSEDED`, dan model
-aktif tidak berubah.
+#### 2. Tahapan Data Cleaning dan Preprocessing
 
-Model aktif `xgb-v1` menghasilkan skor evaluasi performa pada data uji sebagai
-berikut:
+Proses menyiapkan data mentah hingga siap diprediksi terbagi menjadi tiga tahap yang saling tersambung antara pelatihan offline dan layanan prediksi.
+
+**a. Pembersihan data mentah (*data cleaning*)**
+
+Tahap pembersihan dijalankan pada dataset mentah sebelum pembagian data dengan urutan berikut:
+1. Menyaring jenis listing agar hanya menyertakan mobil bekas, sehingga jumlah data turun dari 22.679 menjadi 21.553 baris.
+2. Menyeragamkan penamaan kolom jarak tempuh utama agar skema pelatihan sama dengan kontrak masukan API.
+3. Menghapus baris duplikat penuh. Dataset awal memiliki 0 duplikat, tetapi langkah ini menjaga kebersihan data saat model dilatih ulang dengan pembaruan dataset.
+4. Memilih enam fitur dan target harga lalu membuang baris yang memiliki nilai kosong pada kolom-kolom tersebut. Karena dataset awal memiliki 0 nilai kosong, seluruh 21.553 baris lolos ke tahap berikutnya.
+
+**b. Prapemrosesan fitur kategorikal**
+
+Sebelum mempelajari kategori data, proses pelatihan membagi 21.553 baris bersih menjadi 80% data latih (17.242 baris) dan 20% data uji (4.311 baris) secara acak terkendali dengan *random seed* 42. Pembagian dilakukan lebih dulu agar daftar kategori dari data uji tidak bocor ke proses pelatihan.
+
+Selanjutnya, komponen prapemrosesan kategorikal mempelajari daftar nilai unik dari data latih untuk keempat fitur kategorikal (merek, jenis transmisi, lokasi, dan tipe kendaraan). Cara ini menghindari One-Hot Encoding yang menambah ribuan kolom jarang (*sparse matrix*) pada tipe kendaraan sekaligus menghindari Ordinal Encoding yang memaksakan urutan angka buatan. Saat transformasi berjalan, urutan enam fitur (tahun pembuatan, jarak tempuh utama, merek, jenis transmisi, lokasi, dan tipe kendaraan) dikunci dan keempat atribut kategorikal diubah menjadi tipe kategorikal bawaan dengan daftar kategori tetap dari tahap pelatihan.
+
+Apabila data uji atau masukan pengguna memuat nilai kategori yang belum pernah muncul pada data latih (*unseen categories*), komponen prapemrosesan memetakannya sebagai nilai kosong yang dikenali langsung oleh dukungan kategorikal bawaan XGBoost. Pohon keputusan kemudian mengarahkannya ke cabang default sehingga prediksi tetap berjalan tanpa kegagalan. Objek prapemrosesan yang sudah dipelajari disimpan sebagai artefak tersendiri agar tahap pelatihan dan tahap prediksi memakai definisi kategori yang sama.
+
+**c. Prapemrosesan input saat prediksi**
+
+Saat permintaan prediksi diterima backend, lapisan validasi skema menolak atribut tambahan di luar kontrak, memastikan keempat atribut kategorikal tidak kosong dan berada dalam batas panjang teks yang diizinkan, memeriksa rentang tahun pembuatan (1930 sampai 2026) serta jarak tempuh (0 sampai 1.000.000 km), dan mewajibkan minimal satu nilai jarak tempuh terisi. Jika jarak tempuh utama kosong, sistem mengambil nilai jarak tempuh cadangan.
+
+Setelah validasi lolos, layanan prediksi menyusun keenam atribut tersebut ke format tabel sesuai urutan pelatihan dan memprosesnya memakai artefak prapemrosesan kategorikal yang sama. Data hasil transformasi kemudian diubah ke matriks masukan yang mendukung fitur kategorikal bawaan XGBoost untuk diprediksi oleh model, lalu nilainya dibulatkan ke bilangan bulat Rupiah dan dijaga agar tidak bernilai negatif.
+
+#### 3. Pipeline Pelatihan dan Artefak Terversi
+
+Pelatihan model dijalankan melalui skrip pelatihan mandiri dengan tata urutan yang dapat direproduksi:
+1. Menjalankan pembersihan data mentah hingga menghasilkan 21.553 baris bersih.
+2. Membagi dataset menjadi 80% data latih (17.242 baris) dan 20% data uji (4.311 baris) secara acak terkendali dengan *random seed* 42.
+3. Melatih pipeline gabungan prapemrosesan kategorikal dan model regresi XGBoost dengan konfigurasi 300 pohon, kedalaman maksimum 6, laju pembelajaran (*learning rate*) 0,05, rasio sampel baris 0,8, rasio sampel fitur per pohon 0,8, *random seed* 42, serta dukungan fitur kategorikal bawaan aktif.
+4. Mengevaluasi kinerja model pada data uji (*test set*).
+5. Mengekspor bundel artefak terversi `xgb-v1` yang terdiri atas enam berkas kontrak: arsitektur dan bobot pohon model, objek prapemrosesan kategorikal, definisi skema fitur, skor evaluasi per pembagian data, konfigurasi pelatihan beserta *random seed*, serta konfigurasi penjelasan SHAP.
+
+Baseline `xgb-v1` dibekukan setelah keenam artefak lengkap. Setiap unggahan dataset baru dengan mode Update atau Replace yang berhasil akan menyimpan salinan data tetap (*immutable snapshot*) dan menjadwalkan satu pekerjaan pelatihan untuk versi berikutnya (`xgb-v2`, `xgb-v3`, dan seterusnya). Layanan pekerja pelatihan (*training worker*) menjalankan pelatihan di luar permintaan unggah, memeriksa kelengkapan enam artefak, mengevaluasi ambang batas kualitas model (nilai minimum $R^2$ dan maksimum MAPE), lalu mengaktifkan kandidat hanya jika revisi datasetnya masih terbaru. Pekerjaan yang gagal atau tertinggal revisi ditandai gagal atau usang sehingga model aktif tidak berubah.
+
+Model aktif `xgb-v1` menghasilkan skor evaluasi performa pada data uji sebagai berikut:
 - *Mean Absolute Error* (MAE): Rp25.446.042
 - *Root Mean Squared Error* (RMSE): Rp52.997.228
 - *Mean Absolute Percentage Error* (MAPE): 8,40%
 - *Koefisien Determinasi* ($R^2$): 0,9371
 
-#### 3. Komputasi Tree SHAP dan Jaminan Aditivitas
-Penjelasan nilai kontribusi fitur dihitung langsung di backend menggunakan modul
-native XGBoost Booster. Metode ini mengekstrak
-nilai dasar ekspektasi rata-rata (*base value*) dan nilai kontribusi lokal ($\phi_i$)
-untuk setiap fitur pada observasi bersangkutan. Formulasi aditivitas terpenuhi secara
-matematis:
+#### 4. Komputasi Tree SHAP dan Jaminan Aditivitas
+
+Penjelasan nilai kontribusi fitur dihitung langsung di backend menggunakan mesin pohon bawaan XGBoost. Metode ini mengekstrak nilai dasar ekspektasi rata-rata (*base value*) dan nilai kontribusi lokal ($\phi_i$) untuk setiap fitur pada kendaraan yang diprediksi. Formulasi aditivitas terpenuhi secara matematis:
 
 $$\text{Prediksi} = \text{Base Value} + \sum_{i=1}^{m} \phi_i$$
 
-Karena kalkulasi dijalankan langsung oleh engine pohon C++ bawaan XGBoost, proses
-penjelasan fitur selesai dalam waktu di bawah 15 milidetik per permintaan tanpa
-memerlukan instalasi pustaka Python `shap` pada saat runtime pelayanan inferensi.
-Selisih residu antara penjumlahan nilai SHAP dan angka prediksi terverifikasi berada
-di bawah Rp116 (diakibatkan oleh pembulatan representasi bilangan pecahan *float32*),
-jauh di bawah batas toleransi deviasi yang ditetapkan yaitu Rp1.000.
+Karena kalkulasi dijalankan langsung oleh mesin pohon C++ bawaan XGBoost, proses penjelasan fitur selesai dalam waktu di bawah 15 milidetik per permintaan tanpa memerlukan pustaka eksternal SHAP saat layanan inferensi berjalan. Selisih residu antara penjumlahan nilai SHAP dan angka prediksi terverifikasi berada di bawah Rp116 (diakibatkan oleh pembulatan presisi angka desimal 32-bit), jauh di bawah batas toleransi deviasi yang ditetapkan yaitu Rp1.000.
 
 ### 4.4.5 Rencana Implementasi dan Pengujian
 
