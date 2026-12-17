@@ -269,7 +269,7 @@ bersama diagram sekuens alur utama.
 #### Diagram aktivitas UC1: Hitung Estimasi Harga dan Penjelasan SHAP
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["User / Developer"]
         A0((Mulai)):::start
         A1(Buka Portal dan Isi Data Mobil):::step
@@ -299,7 +299,7 @@ Gambar 4.3 memperlihatkan Pengguna membuka portal dan mengisi data mobil, lalu m
 #### Diagram aktivitas UC2: Lihat Dashboard Data
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["User Umum"]
         A0((Mulai)):::start
         A1(Buka Dashboard Data):::step
@@ -328,7 +328,7 @@ Gambar 4.4 memperlihatkan Pengguna membuka halaman dashboard data. Sistem mengam
 #### Diagram aktivitas UC3: Lihat System Overview
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Buka Overview Sistem):::step
@@ -357,7 +357,7 @@ Gambar 4.5 memperlihatkan Pengembang membuka halaman overview sistem. Sistem men
 #### Diagram aktivitas UC4: Data Management
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Unggah Berkas CSV):::step
@@ -388,7 +388,7 @@ Gambar 4.6 memperlihatkan Pengembang mengunggah berkas CSV dan memilih mode upda
 #### Diagram aktivitas UC5: Lihat Riwayat ETL
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Buka Riwayat ETL):::step
@@ -417,7 +417,7 @@ Gambar 4.7 memperlihatkan Pengembang membuka halaman riwayat ETL. Riwayat ini te
 #### Diagram aktivitas UC6: Lihat Model dan Metrik
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Buka Model dan Metrik):::step
@@ -446,7 +446,7 @@ Gambar 4.8 memperlihatkan Pengembang membuka halaman model dan metrik. Sistem me
 #### Diagram aktivitas UC7: Jelajahi API via Swagger
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Buka Swagger UI):::step
@@ -474,7 +474,7 @@ Gambar 4.9 memperlihatkan Pengembang membuka halaman Swagger UI. Sistem memeriks
 #### Diagram aktivitas UC8: Validasi Data
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Unggah Berkas CSV):::step
@@ -513,7 +513,7 @@ Gambar 4.10 memperlihatkan Pengembang mengunggah berkas CSV melalui Data Managem
 #### Diagram aktivitas UC9: Retraining Model
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ETL["Layanan ETL"]
         E0((Mulai)):::start
         E1(Simpan Listing Valid):::step
@@ -548,7 +548,7 @@ Gambar 4.11 memperlihatkan bahwa setelah data listing disimpan melalui Data Mana
 #### Diagram aktivitas UC10: Rollback ke Baseline
 
 ```mermaid
-flowchart LR
+swimlane-beta TB
     subgraph ACT["Developer"]
         A0((Mulai)):::start
         A1(Buka Model dan Isi Alasan):::step
@@ -795,13 +795,16 @@ sequenceDiagram
     participant API as FastAPI Backend
     participant ML as XGBoost & SHAP
     participant DB as PostgreSQL
-    User->>UI: Isi data mobil, klik Hitung Estimasi
-    UI->>API: POST /api/v1/predictions
-    API->>ML: Prapemrosesan, prediksi harga, dan hitung SHAP
-    ML-->>API: Harga estimasi dan nilai SHAP
-    API->>DB: Simpan riwayat prediksi
-    API-->>UI: Respons JSON estimasi dan SHAP
-    UI-->>User: Tampilkan harga dan grafik SHAP
+    activate User
+    User->>+UI: Isi data mobil, klik Hitung Estimasi
+    UI->>+API: POST /api/v1/predictions
+    API->>+ML: Prapemrosesan, prediksi harga, dan hitung SHAP
+    ML-->>-API: Harga estimasi dan nilai SHAP
+    API->>+DB: Simpan riwayat prediksi
+    deactivate DB
+    API-->>-UI: Respons JSON estimasi dan SHAP
+    UI-->>-User: Tampilkan harga dan grafik SHAP
+    deactivate User
 ```
 
 Gambar 4.14 Diagram sekuens alur estimasi harga dan penjelasan SHAP
@@ -815,12 +818,14 @@ sequenceDiagram
     participant UI as User Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    User->>UI: Buka halaman Data Dashboard
-    UI->>API: GET /api/v1/stats/dataset
-    API->>DB: Query statistik agregat listing
-    DB-->>API: Data ringkasan dan distribusi
-    API-->>UI: Respons JSON statistik
-    UI-->>User: Tampilkan kartu ringkasan dan grafik
+    activate User
+    User->>+UI: Buka halaman Data Dashboard
+    UI->>+API: GET /api/v1/stats/dataset
+    API->>+DB: Query statistik agregat listing
+    DB-->>-API: Data ringkasan dan distribusi
+    API-->>-UI: Respons JSON statistik
+    UI-->>-User: Tampilkan kartu ringkasan dan grafik
+    deactivate User
 ```
 
 Gambar 4.15 Diagram sekuens UC2, Lihat Dashboard Data
@@ -834,12 +839,14 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Buka modul System Overview
-    PORTAL->>API: GET /api/v1/developer/overview
-    API->>DB: Cek status database, dataset, dan model aktif
-    DB-->>API: Status komponen sistem
-    API-->>PORTAL: Respons JSON ringkasan sistem
-    PORTAL-->>Dev: Tampilkan status kesehatan sistem
+    activate Dev
+    Dev->>+PORTAL: Buka modul System Overview
+    PORTAL->>+API: GET /api/v1/developer/overview
+    API->>+DB: Cek status database, dataset, dan model aktif
+    DB-->>-API: Status komponen sistem
+    API-->>-PORTAL: Respons JSON ringkasan sistem
+    PORTAL-->>-Dev: Tampilkan status kesehatan sistem
+    deactivate Dev
 ```
 
 Gambar 4.16 Diagram sekuens UC3, Lihat System Overview
@@ -853,13 +860,15 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Unggah CSV dan pilih mode Update/Replace
-    PORTAL->>API: POST /api/v1/datasets/upload
+    activate Dev
+    Dev->>+PORTAL: Unggah CSV dan pilih mode Update/Replace
+    PORTAL->>+API: POST /api/v1/datasets/upload
     API->>API: Validasi skema dan filter listing Bekas/Used
-    API->>DB: Simpan data listing dan riwayat ETL
-    DB-->>API: Konfirmasi tersimpan
-    API-->>PORTAL: Respons JSON ringkasan ETL
-    PORTAL-->>Dev: Tampilkan status dan metrik ETL
+    API->>+DB: Simpan data listing dan riwayat ETL
+    DB-->>-API: Konfirmasi tersimpan
+    API-->>-PORTAL: Respons JSON ringkasan ETL
+    PORTAL-->>-Dev: Tampilkan status dan metrik ETL
+    deactivate Dev
 ```
 
 Gambar 4.17 Diagram sekuens alur upload dataset dan eksekusi ETL (UC4)
@@ -873,12 +882,14 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Buka modul ETL Management
-    PORTAL->>API: GET /api/v1/etl/jobs
-    API->>DB: Query riwayat pekerjaan ETL
-    DB-->>API: Daftar log ETL
-    API-->>PORTAL: Respons JSON riwayat ETL
-    PORTAL-->>Dev: Tampilkan tabel riwayat ETL
+    activate Dev
+    Dev->>+PORTAL: Buka modul ETL Management
+    PORTAL->>+API: GET /api/v1/etl/jobs
+    API->>+DB: Query riwayat pekerjaan ETL
+    DB-->>-API: Daftar log ETL
+    API-->>-PORTAL: Respons JSON riwayat ETL
+    PORTAL-->>-Dev: Tampilkan tabel riwayat ETL
+    deactivate Dev
 ```
 
 Gambar 4.18 Diagram sekuens UC5, Lihat Riwayat ETL
@@ -892,12 +903,14 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Buka modul Model Management
-    PORTAL->>API: GET /api/v1/models & /api/v1/training/jobs
-    API->>DB: Query versi model, metrik, dan antrean training
-    DB-->>API: Daftar model, metrik, dan status job
-    API-->>PORTAL: Respons JSON katalog model
-    PORTAL-->>Dev: Tampilkan katalog model dan metrik evaluasi
+    activate Dev
+    Dev->>+PORTAL: Buka modul Model Management
+    PORTAL->>+API: GET /api/v1/models & /api/v1/training/jobs
+    API->>+DB: Query versi model, metrik, dan antrean training
+    DB-->>-API: Daftar model, metrik, dan status job
+    API-->>-PORTAL: Respons JSON katalog model
+    PORTAL-->>-Dev: Tampilkan katalog model dan metrik evaluasi
+    deactivate Dev
 ```
 
 Gambar 4.19 Diagram sekuens UC6, Lihat Model dan Metrik
@@ -910,14 +923,16 @@ sequenceDiagram
     actor Dev as Developer
     participant SWAGGER as Swagger UI (/docs)
     participant API as FastAPI Backend
-    Dev->>SWAGGER: Buka dokumentasi API (/docs)
-    SWAGGER->>API: GET /openapi.json
-    API-->>SWAGGER: Skema OpenAPI endpoint
-    SWAGGER-->>Dev: Tampilkan daftar endpoint interaktif
-    Dev->>SWAGGER: Pilih endpoint dan klik Execute
-    SWAGGER->>API: Kirim request uji ke /api/v1/*
-    API-->>SWAGGER: Respons HTTP dan JSON
-    SWAGGER-->>Dev: Tampilkan hasil eksekusi
+    activate Dev
+    Dev->>+SWAGGER: Buka dokumentasi API (/docs)
+    SWAGGER->>+API: GET /openapi.json
+    API-->>-SWAGGER: Skema OpenAPI endpoint
+    SWAGGER-->>-Dev: Tampilkan daftar endpoint interaktif
+    Dev->>+SWAGGER: Pilih endpoint dan klik Execute
+    SWAGGER->>+API: Kirim request uji ke /api/v1/*
+    API-->>-SWAGGER: Respons HTTP dan JSON
+    SWAGGER-->>-Dev: Tampilkan hasil eksekusi
+    deactivate Dev
 ```
 
 Gambar 4.20 Diagram sekuens UC7, Jelajahi API via Swagger
@@ -931,17 +946,21 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Unggah berkas CSV
-    PORTAL->>API: POST /api/v1/datasets/upload
+    activate Dev
+    Dev->>+PORTAL: Unggah berkas CSV
+    PORTAL->>+API: POST /api/v1/datasets/upload
     API->>API: Periksa kelengkapan header CSV
     alt Header tidak lengkap
         API-->>PORTAL: HTTP 400 pesan validasi
     else Header lengkap
         API->>API: Validasi tipe dan batas nilai per baris
-        API->>DB: Simpan baris valid ke database
+        API->>+DB: Simpan baris valid ke database
+        deactivate DB
         API-->>PORTAL: HTTP 200 ringkasan valid dan ditolak
     end
-    PORTAL-->>Dev: Tampilkan hasil validasi data
+    deactivate API
+    PORTAL-->>-Dev: Tampilkan hasil validasi data
+    deactivate Dev
 ```
 
 Gambar 4.21 Diagram sekuens UC8, Validasi Data
@@ -956,17 +975,26 @@ sequenceDiagram
     participant API as FastAPI Backend
     participant DB as PostgreSQL
     participant WRK as Training Worker
-    Dev->>PORTAL: Unggah dataset baru
-    PORTAL->>API: POST /api/v1/datasets/upload
-    API->>DB: Simpan snapshot dataset dan buat job training
-    API-->>PORTAL: HTTP 200 ringkasan ETL
-    WRK->>DB: Ambil job PENDING dari antrean
+    activate Dev
+    Dev->>+PORTAL: Unggah dataset baru
+    PORTAL->>+API: POST /api/v1/datasets/upload
+    API->>+DB: Simpan snapshot dataset dan buat job training
+    deactivate DB
+    API-->>-PORTAL: HTTP 200 ringkasan ETL
+    deactivate PORTAL
+    deactivate Dev
+    activate WRK
+    WRK->>+DB: Ambil job PENDING dari antrean
+    deactivate DB
     WRK->>WRK: Latih model baru dan cek quality gate
     alt Gate gagal atau usang
-        WRK->>DB: Tandai job FAILED/SUPERSEDED
+        WRK->>+DB: Tandai job FAILED/SUPERSEDED
+        deactivate DB
     else Gate lolos
-        WRK->>DB: Simpan metrik dan aktifkan model baru
+        WRK->>+DB: Simpan metrik dan aktifkan model baru
+        deactivate DB
     end
+    deactivate WRK
 ```
 
 Gambar 4.22 Diagram sekuens UC9, Retraining Model
@@ -980,16 +1008,20 @@ sequenceDiagram
     participant PORTAL as Developer Portal
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    Dev->>PORTAL: Isi alasan dan klik Kembalikan ke xgb-v1
-    PORTAL->>API: POST /api/v1/models/rollback
+    activate Dev
+    Dev->>+PORTAL: Isi alasan dan klik Kembalikan ke xgb-v1
+    PORTAL->>+API: POST /api/v1/models/rollback
     API->>API: Validasi artifact baseline xgb-v1
     alt Baseline tidak valid
         API-->>PORTAL: HTTP 409 detail kegagalan
     else Baseline valid
-        API->>DB: Aktifkan xgb-v1, batalkan job, hapus artifact lain
+        API->>+DB: Aktifkan xgb-v1, batalkan job, hapus artifact lain
+        deactivate DB
         API-->>PORTAL: HTTP 200 model_version xgb-v1
     end
-    PORTAL-->>Dev: Tampilkan status model aktif
+    deactivate API
+    PORTAL-->>-Dev: Tampilkan status model aktif
+    deactivate Dev
 ```
 
 Gambar 4.23 Diagram sekuens UC10, rollback ke baseline
